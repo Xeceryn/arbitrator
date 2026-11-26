@@ -6,7 +6,9 @@
  * and applies two things after every push:
  *
  * - `hide`: which cards match a hidden exchange, via `style.display`.
- * - `route`: which of the four buy→sell base-currency routes to show. All four
+ * - `route`: which of the four buy→sell base-currency routes to show. The
+ *   server streams only the checked routes, but this local pass hides a card
+ *   immediately while the subscription round-trip is in flight. All four
  *   checked (or none, for a stale form) means no route filtering.
  * - rank: descending by the active metric, via the CSS `order` property on the
  *   grid items.
@@ -108,12 +110,23 @@ function applyState(emit = false) {
     const state = readState();
     syncUrl(state);
     const { orderBy, hide, routes, routeCount } = state;
+    const filterByRoute = routes.size > 0 && routes.size < routeCount;
+
+    // Keep the badges in sync even when the board is empty (no grid to walk).
+    const count = document.querySelector("#signal-hide-count");
+    if (count) count.textContent = hide.size > 0 ? ` (${hide.size})` : "";
+
+    const routeLabel = document.querySelector("#signal-route-count");
+    if (routeLabel) {
+        routeLabel.textContent = filterByRoute
+            ? ` (${routes.size}/${routeCount})`
+            : "";
+    }
 
     const list = document.querySelector<HTMLElement>("[data-signal-list]");
     if (!list) return;
 
     const attr = ORDER_ATTRS[orderBy];
-    const filterByRoute = routes.size > 0 && routes.size < routeCount;
 
     const nodes = Array.from(
         list.querySelectorAll<HTMLElement>("[data-signal-node]"),
@@ -137,16 +150,6 @@ function applyState(emit = false) {
 
     for (const [index, node] of nodes.entries()) {
         node.style.order = String(index);
-    }
-
-    const count = document.querySelector("#signal-hide-count");
-    if (count) count.textContent = hide.size > 0 ? ` (${hide.size})` : "";
-
-    const routeLabel = document.querySelector("#signal-route-count");
-    if (routeLabel) {
-        routeLabel.textContent = filterByRoute
-            ? ` (${routes.size}/${routeCount})`
-            : "";
     }
 
     // The server only renders the empty state when there are no signals at

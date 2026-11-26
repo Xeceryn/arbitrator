@@ -95,9 +95,11 @@ export const SignalAlarm = () => (
 );
 
 /**
- * Route filter. Checked means shown; `routes` comes from the `route` query
- * params, and an empty selection means every route (the four checkboxes are
- * then all checked, and the client drops the param from the URL again).
+ * Route filter. Checked means subscribed; `routes` comes from the `route`
+ * query params, and an empty selection means every route (the four checkboxes
+ * are then all checked, and the client drops the param from the URL again).
+ * Each change sends the whole form to the WebSocket as a subscription
+ * snapshot; the debounce keeps a quick multi-check from flooding it.
  */
 const RouteFilter = ({ routes }: { routes: SignalRoute[] }) => {
     const active = new Set<string>(routes);
@@ -123,6 +125,8 @@ const RouteFilter = ({ routes }: { routes: SignalRoute[] }) => {
                                 value={route.key}
                                 class="checkbox checkbox-sm"
                                 checked={!filtered || active.has(route.key)}
+                                hx-ws:send="true"
+                                hx-trigger="change delay:150ms"
                             />
                             <span
                                 class={`signal-${route.key} signal-bg size-2.5 shrink-0 rounded-full`}
@@ -141,13 +145,12 @@ const RouteFilter = ({ routes }: { routes: SignalRoute[] }) => {
 };
 
 /**
- * Filter chrome. `hide` and `route` are purely client-side, so changing them
- * never touches the network and the form keeps focus; `signal-board.ts` also
- * mirrors them into the URL. `orderBy` is the exception: it picks the stream
- * this socket subscribes to, so `hx-ws:send` (default `change` for a
- * `<select>`) tells the server to move us to the `profitPercentage` or
- * `profitVolume` room and resend that room's board. Signals are always ranked
- * descending, so there is no direction control.
+ * Filter chrome. `hide` is purely client-side, so changing it never touches the
+ * network and the form keeps focus; `signal-board.ts` also mirrors it into the
+ * URL. `orderBy` and `route` are subscription inputs: each change (and each
+ * socket reconnect) sends the whole form, so the server streams only the
+ * selected routes. Signals are always ranked descending, so there is no
+ * direction control.
  */
 export const SignalControls = ({
     query,
@@ -158,6 +161,8 @@ export const SignalControls = ({
 }) => (
     <form
         id="signal-controls"
+        hx-ws:send="true"
+        hx-trigger="htmx:ws:after:connection from:#signal-live"
         onsubmit="return false"
         class="flex flex-wrap items-center gap-2"
     >
@@ -257,7 +262,14 @@ export const SignalControls = ({
  * change (empty ↔ non-empty) and swaps individual cards in place the rest of
  * the time, so this output is also what the first WebSocket payload carries.
  */
-export const SignalBoard = ({ data }: { data: SignalsData }) => {
+export const SignalBoard = ({
+    data,
+    filtered = false,
+}: {
+    data: SignalsData;
+    /** Whether the board only holds some of the four routes. */
+    filtered?: boolean;
+}) => {
     if (!data.ok) {
         return (
             <div class="alert alert-error" role="alert">
@@ -274,12 +286,28 @@ export const SignalBoard = ({ data }: { data: SignalsData }) => {
     if (data.signals.length === 0) {
         return (
             <div class="py-16 text-center">
-                <p class="font-medium">No profitable signals</p>
+                <p class="font-medium">
+                    {filtered
+                        ? "No profitable signals for this route"
+                        : "No profitable signals"}
+                </p>
                 <p class="mx-auto mt-1 max-w-prose text-sm opacity-60">
-                    <a href="/workers" class="link">
-                        Start at least two exchanges
-                    </a>{" "}
-                    to stream transferable coins.
+                    {filtered ? (
+                        <>
+                            Widen the route filter or{" "}
+                            <a href="/workers" class="link">
+                                start more exchanges
+                            </a>
+                            .
+                        </>
+                    ) : (
+                        <>
+                            <a href="/workers" class="link">
+                                Start at least two exchanges
+                            </a>{" "}
+                            to stream transferable coins.
+                        </>
+                    )}
                 </p>
             </div>
         );
@@ -310,8 +338,10 @@ export const SignalBoard = ({ data }: { data: SignalsData }) => {
 /**
  * Full signal page. `#signal-live` owns the socket; it wraps the controls
  * (kept outside any swap target so their state survives) and `#signal-board`.
- * Only the board's contents are ever replaced, and `signal-board.ts` reapplies
- * the local hide/sort state after every push.
+ * The connect URL is the initial subscription: `orderBy` plus the selected
+ * routes, or every route when none are selected. Only the board's contents are
+ * ever replaced, and `signal-board.ts` reapplies the local hide/sort state
+ * after every push.
  */
 export const SignalPage = ({
     query,
@@ -322,8 +352,14 @@ export const SignalPage = ({
     data: SignalsData;
     exchanges: ExchangeSelect[];
 }) => {
+    const params = new URLSearchParams({ orderBy: query.orderBy });
+    // All four routes is the same channel as no filter: keep the URL canonical.
+    if (query.routes.length !== SIGNAL_ROUTES.length) {
+        for (const route of query.routes) params.append("route", route);
+    }
+
     const wsAttributes: Record<string, string> = {
-        "hx-ws:connect": `/signals/ws?orderBy=${query.orderBy}`,
+        "hx-ws:connect": `/signals/ws?${params.toString()}`,
         "hx-swap": "none",
         "hx-trigger": "load",
     };
@@ -340,7 +376,14 @@ export const SignalPage = ({
                                 exchanges={exchanges}
                             />
                             <div class="mt-4" id="signal-board">
-                                <SignalBoard data={data} />
+                                <SignalBoard
+                                    data={data}
+                                    filtered={
+                                        query.routes.length > 0 &&
+                                        query.routes.length <
+                                            SIGNAL_ROUTES.length
+                                    }
+                                />
                             </div>
                         </div>
                     </div>

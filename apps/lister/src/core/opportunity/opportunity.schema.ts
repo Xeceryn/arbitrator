@@ -3,6 +3,7 @@ import { t } from "elysia";
 import type { Static } from "typebox";
 
 import { fromDrizzle, typedSchema } from "../../common/typebox";
+import { OPPORTUNITY_ROUTE_KEYS } from "./opportunity.constants";
 import { opportunity } from "./opportunity.sql";
 
 /**
@@ -58,6 +59,8 @@ export type OpportunitySyncOutput = Static<typeof opportunitySyncOutputSchema>;
 /* Signal read-model (UI signal board)                                         */
 /* -------------------------------------------------------------------------- */
 
+export const opportunityRouteSchema = t.UnionEnum(OPPORTUNITY_ROUTE_KEYS);
+
 export const opportunitySignalExchangeSchema = t.Object({
     id: t.Integer(),
     name: t.String(),
@@ -80,6 +83,8 @@ export type OpportunitySignalCoin = Static<typeof opportunitySignalCoinSchema>;
 export const opportunitySignalSchema = t.Object({
     id: t.Integer(),
     cmcId: t.Integer(),
+    /** Derived from the two exchanges' base currencies; never stored. */
+    route: opportunityRouteSchema,
     buyExchangeId: t.Integer(),
     sellExchangeId: t.Integer(),
     buyExchangeSymbol: t.String(),
@@ -101,6 +106,15 @@ export const opportunityListInputSchema = t.Object({
         default: "profitPercentage",
     }),
     order: t.UnionEnum(["asc", "desc"], { default: "desc" }),
+    /**
+     * Transfer-route filter. Repeated query params (`route=idr-usdt&route=...`)
+     * arrive as an array. Absent or empty means every route.
+     */
+    route: t.Optional(
+        t.Union([opportunityRouteSchema, t.Array(opportunityRouteSchema)]),
+    ),
+    /** Total rows after the route filter; the board never shows more. */
+    limit: t.Optional(t.Integer({ minimum: 1, maximum: 100, default: 60 })),
 });
 export type OpportunityListInput = Static<typeof opportunityListInputSchema>;
 

@@ -25,7 +25,9 @@ export const opportunityRoutes = new Elysia({
         {
             query: opportunityListInputSchema,
             response: { 200: opportunityListOutputSchema },
-            detail: { summary: "List profitable opportunities" },
+            detail: {
+                summary: "List profitable opportunities, top N per route",
+            },
         },
         async ({ query }) => await Opportunity.list(query),
     )

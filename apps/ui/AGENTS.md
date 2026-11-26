@@ -54,19 +54,22 @@ percentage picks the clip (`1.x` → 1 beep … `5%` and above → 5), from
 - Browsers block unmuted playback until the page has been interacted with, so
   the first alarm may be dropped; it is not an error.
 - The board's filters (exchanges, and the four transfer routes
-  A–D = IDR→USDT, USDT→IDR, USDT→USDT, IDR→IDR) live in `signal-board.ts` and
-  key off `data-buy-slug` / `data-sell-slug` / `data-route` on the card.
-  Filtering is client-side, but the state is in the URL — `?orderBy=&hide=&route=`
-  — so a filtered board can be reloaded or shared. `/signals` renders the
-  checkboxes from those params (`parseRoutes` is lenient: unknown keys are
-  dropped) and `signal-board.ts` mirrors changes back with `replaceState`,
-  omitting defaults so the canonical view stays a bare `/signals`.
-  `#signal-filter-empty` explains a board that the filters emptied.
-- `Opportunity.list` stops at the **top 60** rows before the browser filters
-  anything. That cap is deliberate (it bounds what the board pulls after the
-  sort); do not raise it. The consequence is that a route filter only narrows
-  what is already in that top 60, so a route can look sparse or empty while
-  matching signals sit below the cut.
+  A–D = IDR→USDT, USDT→IDR, USDT→USDT, IDR→IDR) key off
+  `data-buy-slug` / `data-sell-slug` / `data-route` on the card. Exchange
+  hiding stays client-side (`signal-board.ts`). Route selection is a
+  WebSocket **channel** input: all routes is the `orderBy|*` channel, a
+  filtered selection is `orderBy|idr-usdt,...`. The checkboxes send
+  `{ orderBy, route[] }`; the server unsubscribes the old channel and
+  subscribes the new one. The URL `?orderBy=&hide=&route=` is kept in sync
+  with `replaceState` so a filtered board can be reloaded or shared.
+  `/signals` renders the checkboxes from those params (`parseRoutes` is
+  lenient: unknown keys are dropped), and `signal-board.ts` still hides route
+  cards locally for instant feedback while the channel switch is in flight.
+- `Opportunity.list` applies the route filter **before** its global limit, so
+  every channel returns at most **60 rows**. Filtering route A gives the top
+  60 of route A — not 60 per route and not 240 total. The WebSocket keeps one
+  diff state per `(orderBy, route-set)`; `hide` still only narrows what is
+  already inside those 60.
 
 ## Non-obvious rules
 

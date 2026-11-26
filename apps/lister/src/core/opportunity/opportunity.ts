@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { database } from "../../database/connection";
@@ -6,6 +6,11 @@ import { chainLink } from "../chain-link/chain-link.sql";
 import { cryptocurrency } from "../cryptocurrency/cryptocurrency.sql";
 import { exchange } from "../exchange/exchange.sql";
 import { market } from "../market/market.sql";
+import {
+    OPPORTUNITY_ROUTES,
+    type OpportunityRouteKey,
+} from "./opportunity.constants";
+import type { OpportunitySignal } from "./opportunity.schema";
 import { opportunity } from "./opportunity.sql";
 
 /**
@@ -262,14 +267,17 @@ export namespace Opportunity {
     }
 
     /**
-     * Profitable signals for the signal board: every leg where the sell price
-     * beats the buy price, joined with both exchanges and the coin. The UI
-     * applies exchange hiding and picks `orderBy`/`order`.
+     * Profitable signals for the signal board. `route` narrows the read to one
+     * or more transfer routes **before** the limit, so a filtered board still
+     * gets the top `limit` rows of that selection (60 by default) — never 60
+     * per route. Absent or empty `route` means every route.
      */
     export async function list(input: {
         orderBy: OpportunitySortKey;
         order: "asc" | "desc";
-    }) {
+        route?: OpportunityRouteKey | OpportunityRouteKey[];
+        limit?: number;
+    }): Promise<OpportunitySignal[]> {
         const buyExchange = alias(exchange, "buy_exchange");
         const sellExchange = alias(exchange, "sell_exchange");
 
@@ -277,6 +285,28 @@ export namespace Opportunity {
             input.orderBy === "profitVolume"
                 ? opportunity.profitVolume
                 : opportunity.profitPercentage;
+
+        const routes =
+            input.route === undefined
+                ? []
+                : Array.isArray(input.route)
+                  ? input.route
+                  : [input.route];
+
+        // One OR of base-currency pairs. The filter runs before `limit`, so a
+        // route selection always gets the top rows of that selection.
+        const routeFilter =
+            routes.length > 0
+                ? or(
+                      ...routes.map((route) => {
+                          const pair = OPPORTUNITY_ROUTES[route];
+                          return and(
+                              eq(buyExchange.baseCurrency, pair.buy),
+                              eq(sellExchange.baseCurrency, pair.sell),
+                          );
+                      }),
+                  )
+                : undefined;
 
         const rows = await database
             .select({
@@ -333,15 +363,17 @@ export namespace Opportunity {
                     ne(opportunity.sellPrice, 0),
                     ne(opportunity.buyVolume, 0),
                     ne(opportunity.sellVolume, 0),
+                    routeFilter,
                 ),
             )
             .orderBy(input.order === "asc" ? asc(column) : desc(column))
-            .limit(60);
+            .limit(input.limit ?? 60);
 
         // The generated columns are typed nullable by drizzle, but their SQL is
         // `COALESCE(..., 0)`, so they are always present.
         return rows.map((row) => ({
             ...row,
+            route: `${row.buyExchange.baseCurrency}-${row.sellExchange.baseCurrency}` as OpportunityRouteKey,
             profitPercentage: row.profitPercentage ?? 0,
             profitVolume: row.profitVolume ?? 0,
         }));

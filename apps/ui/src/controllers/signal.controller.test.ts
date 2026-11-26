@@ -6,10 +6,20 @@ import { websocket } from "elysia/websocket";
 
 import { SignalController } from "./signal.controller";
 
-function signal(cmcId: number, sellExchangeId = 2): OpportunitySignal {
+function signal(
+    cmcId: number,
+    sellExchangeId = 2,
+    route: OpportunitySignal["route"] = "usdt-usdt",
+): OpportunitySignal {
+    const [buyCurrency, sellCurrency] = route.split("-") as [
+        OpportunitySignal["buyExchange"]["baseCurrency"],
+        OpportunitySignal["sellExchange"]["baseCurrency"],
+    ];
+
     return {
         id: cmcId,
         cmcId,
+        route,
         buyExchangeId: 1,
         sellExchangeId,
         buyExchangeSymbol: `COIN${cmcId}`,
@@ -25,14 +35,14 @@ function signal(cmcId: number, sellExchangeId = 2): OpportunitySignal {
             name: "Buy exchange",
             slug: "buy",
             logo: "",
-            baseCurrency: "usdt",
+            baseCurrency: buyCurrency,
         },
         sellExchange: {
             id: sellExchangeId,
             name: "Sell exchange",
             slug: `sell-${sellExchangeId}`,
             logo: "",
-            baseCurrency: "usdt",
+            baseCurrency: sellCurrency,
         },
         coin: {
             cmcId,
@@ -54,7 +64,19 @@ beforeAll(() => {
             const url = new URL(
                 input instanceof Request ? input.url : String(input),
             );
-            if (url.pathname === "/opportunity") return Response.json(signals);
+            if (url.pathname === "/opportunity") {
+                // Mirror the real lister: route filter first, then the global
+                // limit (60 by default).
+                const routes = url.searchParams.getAll("route");
+                const limit = Number(url.searchParams.get("limit") ?? 60);
+                const filtered =
+                    routes.length === 0
+                        ? signals
+                        : signals.filter((signal) =>
+                              routes.includes(signal.route),
+                          );
+                return Response.json(filtered.slice(0, limit));
+            }
             if (url.pathname === "/exchange")
                 return Response.json({ data: [] });
             throw new Error(`Unexpected test request: ${url.pathname}`);
@@ -73,9 +95,9 @@ afterAll(async () => {
 });
 
 /** Buffer pushes, including the initial snapshot sent immediately on open. */
-function connect() {
+function connect(query = "orderBy=profitPercentage") {
     const ws = new WebSocket(
-        `ws://127.0.0.1:${app.server!.port}/signals/ws?orderBy=profitPercentage`,
+        `ws://127.0.0.1:${app.server!.port}/signals/ws?${query}`,
     );
     const messages: string[] = [];
     let notify: (() => void) | undefined;
@@ -216,3 +238,68 @@ test("joining, reconnecting and switching streams resync the full board", async 
         await first.close();
     }
 });
+
+test("route subscriptions only stream the selected routes", async () => {
+    signals = [signal(10, 2, "idr-usdt"), signal(11, 2, "usdt-usdt")];
+
+    const routeA = connect("orderBy=profitPercentage&route=idr-usdt");
+    try {
+        let frame = await routeA.next();
+        // The first frame can still be the previous test's cache; wait for the
+        // routed refresh to carry the route-A card.
+        for (
+            let attempt = 0;
+            attempt < 5 && !frame.includes('id="signal-card-10-1-2"');
+            attempt += 1
+        ) {
+            frame = await routeA.next();
+        }
+
+        expect(frame).toContain('id="signal-card-10-1-2"');
+        expect(frame).not.toContain('id="signal-card-11-1-2"');
+    } finally {
+        await routeA.close();
+    }
+
+    const all = connect();
+    try {
+        let frame = await all.next();
+        for (
+            let attempt = 0;
+            attempt < 5 && !frame.includes('id="signal-card-11-1-2"');
+            attempt += 1
+        ) {
+            frame = await all.next();
+        }
+
+        expect(frame).toContain('id="signal-card-10-1-2"');
+        expect(frame).toContain('id="signal-card-11-1-2"');
+
+        // Switching the route selection replaces the whole board, so no card
+        // from the previous selection survives.
+        all.ws.send(
+            JSON.stringify({
+                orderBy: "profitPercentage",
+                route: ["usdt-usdt"],
+            }),
+        );
+        const switched = await all.next();
+        expect(switched).toContain('id="signal-card-11-1-2"');
+        expect(switched).not.toContain('id="signal-card-10-1-2"');
+    } finally {
+        await all.close();
+    }
+
+    // The board cap is always 60, filtered or not.
+    const opportunityUrls = fetchMock.mock.calls
+        .map(
+            ([input]) =>
+                new URL(input instanceof Request ? input.url : String(input)),
+        )
+        .filter((url) => url.pathname === "/opportunity");
+
+    expect(opportunityUrls.length).toBeGreaterThan(0);
+    for (const url of opportunityUrls) {
+        expect(url.searchParams.get("limit")).toBe("60");
+    }
+}, 10000);
