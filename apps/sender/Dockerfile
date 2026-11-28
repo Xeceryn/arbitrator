@@ -3,12 +3,10 @@
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.3 AS builder
+FROM oven/bun:1.4.5 AS builder
 WORKDIR /app
 
 COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
-# `patchedDependencies` in package.json points here; bun install needs it.
-COPY patches ./patches
 COPY apps ./apps
 COPY packages ./packages
 
@@ -20,7 +18,7 @@ RUN cd apps/sender && bun run build
 # ---------------------------------------------------------------------------
 # Runtime
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.3-slim AS runtime
+FROM oven/bun:1.4.5-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 

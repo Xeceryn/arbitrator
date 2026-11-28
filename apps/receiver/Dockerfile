@@ -7,12 +7,10 @@
 # supervisor and the worker are bundled so the runtime image needs no
 # node_modules.
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.3 AS builder
+FROM oven/bun:1.4.5 AS builder
 WORKDIR /app
 
 COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
-# `patchedDependencies` in package.json points here; bun install needs it.
-COPY patches ./patches
 COPY apps ./apps
 COPY packages ./packages
 
@@ -24,7 +22,7 @@ RUN cd apps/receiver && bun run build
 # ---------------------------------------------------------------------------
 # Runtime
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.3-slim AS runtime
+FROM oven/bun:1.4.5-slim AS runtime
 WORKDIR /app/apps/receiver
 ENV NODE_ENV=production
 # main.ts spawns the bundled worker instead of the TypeScript source.

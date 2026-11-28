@@ -29,10 +29,11 @@ export type TypedSchema<T> = TUnsafe<T>;
  * so the schema is a codec: the document and the validation side stay an ISO
  * string, and Elysia encodes the `Date` on the way out of the handler.
  *
- * Caveat: a codec in a **response** schema currently makes the Elysia AOT
- * bundle crash at startup (`The superclass is not a constructor`, a module
- * ordering bug in elysia 2.0.0-rc.0), which is why lister ships a plain bundle
- * (see `build.ts`).
+ * Caveat: a codec in a **response** schema used to make the Elysia AOT bundle
+ * crash at startup in `elysia@2.0.0-rc.0` (`The superclass is not a
+ * constructor`, a module ordering bug). That is fixed in rc.6 — lister now
+ * ships an AOT bundle and the encoded dates come back as ISO strings — but the
+ * codec is still the right shape for the schema either way.
  */
 const isoDateTimeSchema = t.Encode(t.String({ format: "date-time" }), (value) =>
     (value as Date).toISOString(),

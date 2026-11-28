@@ -89,11 +89,13 @@ function literalValues(members: LegacyTypeBoxSchema[]): unknown[] | undefined {
 /**
  * `t.UnionEnum`, not `t.Union([t.Literal(…), …])`.
  *
- * `t.Union` of literals in a **response** schema crashes every AOT bundle in
- * `elysia@2.0.0-rc.0` (the union changes Elysia's module emission order and the
- * bundle dies at startup with `The superclass is not a constructor` —
- * elysiajs/elysia#2024). `t.UnionEnum` validates the same value set and is
- * AOT-safe. Unions wider than a constant set still fall back to `t.Union`.
+ * `t.Union` of literals in a **response** schema crashed every AOT bundle in
+ * `elysia@2.0.0-rc.0` (the union changed Elysia's module emission order and the
+ * bundle died at startup with `The superclass is not a constructor` —
+ * elysiajs/elysia#2024). rc.6 fixed it, so `t.Union` is safe again; `t.UnionEnum`
+ * stays because it validates the same value set, is AOT-safe by construction, and
+ * emits a cleaner JSON Schema `enum`. Unions wider than a constant set still fall
+ * back to `t.Union`.
  */
 function enumSchema(values: readonly unknown[]): any {
     if (values.length === 0) return t.Never();

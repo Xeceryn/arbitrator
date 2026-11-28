@@ -16,7 +16,7 @@ there.** This root file covers only cross-cutting facts.
   `docker compose` reads the root `.env`. `.envrc` is being retired.
 - Read env through `@arbitrator/env-loader` (`env`), never `process.env` /
   `Bun.env` directly. Template: repo-root `.env.example`.
-- Bun version is pinned by the Dockerfiles (`oven/bun:1.4.3`).
+- Bun version is pinned by the Dockerfiles (`oven/bun:1.4.5`).
 - Root `README.md` is a stub — not a source of truth.
 
 ## Commands
@@ -31,7 +31,11 @@ there.** This root file covers only cross-cutting facts.
 - Tests: `bun test apps/sender/src/orchestrator` (orchestrator pool + reconcile)
   and `bun test` in `apps/chain-metadata-collector` (pure chain normalization)
   and `apps/cmc-collector` (Indodax + Pintu normalization, symbol resolution
-  and symbol generation).
+  and symbol generation). Plain `bun test` from the repo root runs every suite;
+  that only works because root `tsconfig.json` pins
+  `jsxImportSource: "@kitajs/html"` — without it the ui `.tsx` tests load with
+  the React pragma and die on `Cannot find module 'react/jsx-runtime'`, which
+  the repo does not depend on.
 - Local infra: `docker compose up -d postgresql rabbitmq redis`.
 - Prod-ish stack: `docker compose -f deploy.compose.yaml up --build`
   (nginx is the only published service, `https://<LOCAL_DOMAIN>`).
@@ -101,13 +105,14 @@ type`, and guard or `!` indexed access.
   JIT on the first request. Anything with import-time side effects (listen,
   schedulers, asset bundling, broker connections) must be guarded with
   `inAotBuild()` from `elysia`, and the entry must export `app`.
-- **`patches/elysia@<version>.patch` is temporary.** It fixes three AOT-plugin
-  bugs in rc.0 (missing `hasSyncHmac` export in the cookie stub, `InvalidCookie`
-  extending `ElysiaError` in the wrong module order, and cookie stubbing on WS
-  apps). Bump `elysia` in the `elysia` catalog, delete the patch, drop the
-  `patchedDependencies` entry, and re-run the three builds. Never hand-edit
-  `node_modules` — bun hardlinks it to `~/.bun/install/cache`; use
-  `bun patch elysia@<version>` + `bun patch --commit node_modules/elysia`.
+- **No `patches/` patch is applied right now.** `elysia@2.0.0-rc.6` builds all
+  three AOT apps unpatched; the rc.0 patch (cookie stub `hasSyncHmac`,
+  `InvalidCookie` module order, cookie stripping on WS apps) was deleted when
+  rc.6 fixed all three. If a patch is needed again, keep it temporary: fix the
+  version in the `elysia` catalog, `bun patch elysia@<version>` then
+  `bun patch --commit node_modules/elysia`, re-run the three builds, and delete
+  it on the next release. Never hand-edit `node_modules` — bun hardlinks it to
+  `~/.bun/install/cache`.
 - Elysia resources are **plugins, not module imports**: `databasePlugin` and
   `eventsPlugin` (lister), `orchestratorPlugin`/`eventsPlugin`/`listerPlugin`
   (sender), `clientsPlugin` (ui) decorate the context. Handlers read `db`,

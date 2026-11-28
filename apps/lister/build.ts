@@ -8,10 +8,9 @@ import { aot } from "elysia/plugin/aot/bun";
  * the first request: lower startup time and lower peak memory. Side effects
  * (listen, scheduler, orchestrator bootstrap) are guarded with `inAotBuild()`.
  *
- * Depends on `patches/elysia@2.0.0-rc.0.patch`, which fixes three bugs in the
- * AOT plugin (see that file and `docs/elysia-2-migration.md`). Drop the patch
- * and retest on the next `elysia` release; until then, deleting it makes the
- * build fail or the bundle crash at startup.
+ * Runs unpatched on `elysia@2.0.0-rc.6`; the three rc.0 AOT-plugin bugs we used
+ * to carry a `bun patch` for are fixed upstream (see
+ * `docs/elysia-2-migration.md`).
  */
 const result = await Bun.build({
     entrypoints: ["./src/index.ts"],

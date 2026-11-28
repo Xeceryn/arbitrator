@@ -1,4 +1,13 @@
 {
     "$schema": "https://json.schemastore.org/tsconfig",
-    "extends": "./tsconfig.base.json"
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        /**
+         * Only `apps/ui` has JSX (`.tsx`), and it renders with `@kitajs/html`.
+         * Root-level `bun test` / `bun check` load this file for files under
+         * `apps/ui`, so without this the JSX pragma falls back to React and every
+         * `.tsx` test dies with `Cannot find module 'react/jsx-runtime'`.
+         */
+        "jsxImportSource": "@kitajs/html"
+    }
 }

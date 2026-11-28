@@ -10,15 +10,15 @@ All Elysia v2 packages live in the **`elysia` catalog** in the root
 
 | package                 | catalog entry | why                                                      |
 | ----------------------- | ------------- | -------------------------------------------------------- |
-| `elysia`                | `2.0.0-rc.0`  | core framework                                           |
-| `@elysia/openapi`       | `2.0.0-rc.0`  | OpenAPI + Scalar UI (v2 rename of `@elysiajs/swagger`)   |
-| `@elysia/cors`          | `2.0.0-rc.0`  | CORS (replaces the oRPC `CORSPlugin`)                    |
+| `elysia`                | `2.0.0-rc.6`  | core framework                                           |
+| `@elysia/openapi`       | `2.0.0-rc.1`  | OpenAPI + Scalar UI (v2 rename of `@elysiajs/swagger`)   |
+| `@elysia/cors`          | `2.0.0-rc.1`  | CORS (replaces the oRPC `CORSPlugin`)                    |
 | `@elysia/static`        | `2.0.0-rc.0`  | ui `/public` assets                                      |
 | `@elysia/server-timing` | `2.0.0-rc.0`  | ui server timing                                         |
 | `@elysia/html`          | `2.0.0-rc.0`  | ui JSX (`@kitajs/html`)                                  |
-| `@elysia/eden`          | `2.0.0-rc.0`  | Eden Treaty (v2 rename of `@elysiajs/eden`)              |
-| `typebox`               | `^1.4.2`      | peer of `elysia`; unresolvable peer breaks **all** types |
-| `exact-mirror`          | `^1.2.6`      | peer of `elysia`                                         |
+| `@elysia/eden`          | `2.0.0-rc.1`  | Eden Treaty (v2 rename of `@elysiajs/eden`)              |
+| `typebox`               | `^1.4.7`      | peer of `elysia`; unresolvable peer breaks **all** types |
+| `exact-mirror`          | `^1.2.8`      | peer of `elysia`                                         |
 | `openapi-types`         | `^12.1.3`     | peer of `@elysia/openapi`                                |
 
 Consumers reference `catalog:elysia`, never a literal version. The old
@@ -316,35 +316,64 @@ server does no per-route JIT compilation:
   asset bundling;
 - Dockerfiles build with `bun run build` and run `dist/index.js` unchanged.
 
-#### The temporary `elysia` patch
+#### The rc.0 patch is gone
 
-`elysia@2.0.0-rc.0`'s AOT plugin cannot build these apps unpatched.
-`patches/elysia@2.0.0-rc.0.patch` (wired through `patchedDependencies`) fixes
-three bugs, all in the **default** `strip: 'auto'` path:
+`elysia@2.0.0-rc.0`'s AOT plugin could not build these apps unpatched, so the
+repo carried `patches/elysia@2.0.0-rc.0.patch` (via `patchedDependencies`) for
+three bugs in the **default** `strip: 'auto'` path:
 
-1. `dist/plugin/aot/core.mjs` — the `cookie/crypto.mjs` stub only exports
+1. `dist/plugin/aot/core.mjs` — the `cookie/crypto.mjs` stub only exported
    `resolvePendingCookie`, but `ws/route.mjs` and `compile/handler/descriptor.mjs`
-   import `hasSyncHmac`, so any app using `websocket()` fails to bundle with
-   `No matching export … hasSyncHmac`. The patch re-adds the export (the sibling
-   `cookie/utils.mjs` stub already declares it).
-2. `dist/cookie/error.mjs` — `InvalidCookie` eagerly extends `ElysiaError`, and
-   once stubs reshuffle the module graph Bun emits `cookie/error.mjs` before
-   `error.mjs`, so the bundle dies at startup with `The superclass is not a
-constructor`. The patch extends `Error` instead (same fields: `status`,
-   `code`, `response`; no app here uses signed cookies).
+   import `hasSyncHmac`, so any app using `websocket()` failed to bundle with
+   `No matching export … hasSyncHmac`.
+2. `dist/cookie/error.mjs` — `InvalidCookie` eagerly extended `ElysiaError`, and
+   once stubs reshuffled the module graph Bun emitted `cookie/error.mjs` before
+   `error.mjs`, so the bundle died at startup with `The superclass is not a
+constructor`.
 3. `dist/plugin/aot/core.mjs` (`planFromReport`) — the stub plan computed
-   `cookie = jit && !aliases.has("cc") && !wsCookie`, which strips the cookie jar
-   even for WS apps that need it at request time (`cookie support was stripped …
-but a route used cookies`). The patch adds `&& !hasWS`.
+   `cookie = jit && !aliases.has("cc") && !wsCookie`, which stripped the cookie jar
+   even for WS apps that need it at request time.
 
-**Drop the patch on the next `elysia` release and re-run the builds.** Do not
-hand-edit `node_modules`: bun hardlinks the store to `~/.bun/install/cache`, so an
-in-place edit silently patches the cache too. Use `bun patch elysia@<version>` →
-edit → `bun patch --commit node_modules/elysia`.
+All three are fixed in `elysia@2.0.0-rc.6`: the stub now exports `hasSyncHmac`,
+`InvalidCookie` re-exports from `error.mjs`, and the plan consults
+`evidence.wsCookie` / `~config.cookie.sign` instead of blanket-stripping on
+`hasWS`. The patch file and the `patchedDependencies` entry are deleted; all three
+AOT apps build and boot unpatched (verified by booting the bundles and opening
+sender's `/exchanges/ws`). Two further rc.0-era workarounds were re-tested and
+are kept only as belt-and-braces: response-schema `t.Union` and `t.Encode` codecs
+both work in an rc.6 AOT bundle now.
 
-Measured with the patch (`strip: 'auto'`) vs the previous `strip: false`
-configuration — the stripped build is the same speed, ~2% smaller bundle, and
-keeps the framework's JIT graph out:
+If a patch is needed again, keep it temporary: `bun patch elysia@<version>` → edit
+→ `bun patch --commit node_modules/elysia`. Never hand-edit `node_modules` — bun
+hardlinks the store to `~/.bun/install/cache`, so an in-place edit silently
+patches the cache too.
+
+### Measured (rc.6, unpatched)
+
+A/B on the same machine, medians of 3 × 8 s autocannon runs (`-c 128`), bun
+1.4.5, before/after the dependency bump (lister rebuilt for each side).
+`startup` is spawn → first 200, `RSS` is process RSS at start → after load.
+
+| build            | startup | RSS          | rps (`/exchange?limit=10`) |
+| ---------------- | ------- | ------------ | -------------------------- |
+| rc.0 AOT         | 230 ms  | 112 → 187 MB | 10 775                     |
+| rc.0 from source | 344 ms  | 145 → 220 MB | 9 840                      |
+| rc.6 AOT         | 243 ms  | 113 → 189 MB | 10 640                     |
+| rc.6 from source | 364 ms  | 146 → 216 MB | 10 745                     |
+
+Throughput on a DB-bound route is flat (the query dominates; run-to-run spread is
+±6%). What the bump buys is bundle-time and boot behaviour, not request speed:
+rc.6 emits a slightly larger bundle (rc.0 4.93 MB → rc.6 5.02 MB, +1.9%) at the
+same build cost (542 ms → 490 ms).
+
+AOT vs source on the same rc.6 tree is the win worth keeping: startup **−33%**,
+RSS at start **−23%**, throughput unchanged. On a synthetic 200-route app with
+distinct 5-field schemas (`.bench/synthetic`), build-time compilation cuts
+startup **116 ms → 46 ms** and RSS **62 → 45 MB**; steady-state rps is the same
+(120k), because AOT moves compilation, not dispatch, out of the request path.
+
+Earlier rc.0 measurement of the same trade-off (`strip: 'auto'` vs
+`strip: false`) for the record:
 
 | app    | startup             | RSS        | rps                   | bundle         |
 | ------ | ------------------- | ---------- | --------------------- | -------------- |
@@ -360,6 +389,47 @@ ui 235 ms → 100 ms and 100 MB → 56 MB. DB-bound routes are unchanged
 - no network happens at build time: env has dev defaults and the Postgres/AMQP
   clients are created lazily;
 - Dockerfiles build with `bun run build` and run `dist/index.js` unchanged.
+
+#### AOT options we don't set (rc.6)
+
+`aot()` grew options in the rc series; all of them default to the right thing for
+us, so the builds only pass `target: 'bun'`:
+
+| option       | default  | why we leave it                                                                                                                                |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strip`      | `'auto'` | drops the handler-JIT graph only when the replay proves no route needs it                                                                      |
+| `production` | `true`   | bakes `isProduction()` as `true`; our runtime images set `NODE_ENV=production` anyway — set it to `false` if a bundle must keep dev error text |
+| `treeShake`  | `true`   | rewrites `t` imports to `elysia/type` so unused constructors drop                                                                              |
+| `lazy`       | auto     | groups validators into thunks; auto picks a group size from route count                                                                        |
+| `verbose`    | env      | `ELYSIA_AOT_VERBOSE=1` prints per-route detail for sealed codec slots                                                                          |
+
+Build-time warnings are expected and harmless: `N sealed validator slots carry a
+coercion/codec schema; 422 error details will be coarse` — our routes answer
+`{ message }` on 422, so a coarser `expected` detail costs nothing.
+
+#### Bun's native AOT compiler (`bun compile`) — measured, not adopted
+
+Bun 1.4 added its own ahead-of-time compiler (`bun compile` =
+`bun build --compile --aot`): it type checks the program and emits machine code
+into a copy of the Bun runtime, so there is no interpreter, JIT or profiling data
+at run time. It stacks with Elysia's AOT — Elysia's plugin removes the runtime
+`new Function` codegen that `bun compile` would otherwise have to interpret.
+
+Measured on lister, both layers vs Elysia-AOT only (medians of 3 runs, same
+machine, `/exchange?limit=10`):
+
+| build                              | startup | RSS          | rps    | p99   | binary |
+| ---------------------------------- | ------- | ------------ | ------ | ----- | ------ |
+| `elysia` AOT → `bun dist/index.js` | 254 ms  | 113 → 184 MB | 12 506 | 20 ms | 4.9 MB |
+| `elysia` AOT + `bun compile --aot` | 236 ms  | 125 → 193 MB | 11 814 | 20 ms | 114 MB |
+
+Synthetic 200-route app: 46 ms / 45 → 57 MB / 120k rps bundled vs
+47 ms / 61 → 72 MB / 118k rps compiled. Net: no win for these services — they
+are DB/broker-bound, and the compiled image is 23× larger with slightly higher
+RSS. Stay on `bun dist/index.js` and keep `oven/bun:slim` in the runtime stage.
+Worth revisiting only for CPU-bound typed code, where `--aot-order` (PGO for cold
+start) also applies. `apps/receiver` already builds with `compile: true`, which is
+Bun's older bytecode-embedding mode, not `aot`.
 
 ### Resources are plugins
 

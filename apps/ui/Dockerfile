@@ -3,14 +3,12 @@
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.3 AS builder
+FROM oven/bun:1.4.5 AS builder
 WORKDIR /app
 
 # The UI imports the `@arbitrator/*` workspace packages directly from source, so
 # the build context is the whole monorepo.
 COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
-# `patchedDependencies` in package.json points here; bun install needs it.
-COPY patches ./patches
 COPY apps ./apps
 COPY packages ./packages
 
@@ -25,7 +23,7 @@ RUN cd apps/ui && bun run build
 # ---------------------------------------------------------------------------
 # Runtime
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.3-slim AS runtime
+FROM oven/bun:1.4.5-slim AS runtime
 WORKDIR /app/apps/ui
 ENV NODE_ENV=production
 

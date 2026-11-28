@@ -1,46 +1,209 @@
 {
-    "version": "8",
+    "type": "base",
+    "version": "10",
     "dialect": "postgres",
     "id": "f680b52c-0f4c-4d01-8bc6-00a085375d28",
     "prevIds": ["00000000-0000-0000-0000-000000000000"],
+    "footprints": [
+        {
+            "statementType": "create_enum",
+            "statementTarget": ["enum", "public", "exchangeBaseCurrency"],
+            "writes": [
+                "s|enum|public.exchangeBaseCurrency",
+                "n|enum|public.exchangeBaseCurrency",
+                "e|enum|public.exchangeBaseCurrency",
+                "n|type|public.exchangeBaseCurrency"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "chain_link"],
+            "writes": [
+                "s|tbl|public.chain_link",
+                "n|tbl|public.chain_link",
+                "e|tbl|public.chain_link",
+                "n|rel|public.chain_link",
+                "n|type|public.chain_link",
+                "n|rel|public.chain_link_pkey"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "chain"],
+            "writes": [
+                "s|tbl|public.chain",
+                "n|tbl|public.chain",
+                "e|tbl|public.chain",
+                "n|rel|public.chain",
+                "n|type|public.chain",
+                "n|rel|public.chain_pkey",
+                "n|rel|public.chain_code_key"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "cryptocurrency"],
+            "writes": [
+                "s|tbl|public.cryptocurrency",
+                "n|tbl|public.cryptocurrency",
+                "e|tbl|public.cryptocurrency",
+                "n|rel|public.cryptocurrency",
+                "n|type|public.cryptocurrency",
+                "n|rel|public.cryptocurrency_pkey",
+                "n|rel|public.cryptocurrency_slug_key",
+                "n|rel|public.cryptocurrency_cmcId_key"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "exchange"],
+            "writes": [
+                "s|tbl|public.exchange",
+                "n|tbl|public.exchange",
+                "e|tbl|public.exchange",
+                "n|rel|public.exchange",
+                "n|type|public.exchange",
+                "n|rel|public.exchange_pkey",
+                "n|rel|public.exchange_cmcId_key",
+                "n|rel|public.exchange_slug_key"
+            ],
+            "reads": ["n|sch|public", "n|enum|public.exchangeBaseCurrency"]
+        },
+        {
+            "statementType": "create_table",
+            "statementTarget": ["table", "public", "market"],
+            "writes": [
+                "s|tbl|public.market",
+                "n|tbl|public.market",
+                "e|tbl|public.market",
+                "n|rel|public.market",
+                "n|type|public.market",
+                "n|rel|public.market_pkey"
+            ],
+            "reads": ["n|sch|public"]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "chain_link"],
+            "writes": [
+                "s|fk|public.chain_link.chain_link_marketId_market_id_fkey",
+                "n|fk|public.chain_link.chain_link_marketId_market_id_fkey",
+                "e|fk|public.chain_link.chain_link_marketId_market_id_fkey",
+                "n|con|public.chain_link.chain_link_marketId_market_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.chain_link",
+                "n|sch|public",
+                "n|tbl|public.market",
+                "n|sch|public",
+                "n|col|public.chain_link.marketId",
+                "n|col|public.market.id",
+                "e|uniqueness|public.market.id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "chain_link"],
+            "writes": [
+                "s|fk|public.chain_link.chain_link_chainId_chain_id_fkey",
+                "n|fk|public.chain_link.chain_link_chainId_chain_id_fkey",
+                "e|fk|public.chain_link.chain_link_chainId_chain_id_fkey",
+                "n|con|public.chain_link.chain_link_chainId_chain_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.chain_link",
+                "n|sch|public",
+                "n|tbl|public.chain",
+                "n|sch|public",
+                "n|col|public.chain_link.chainId",
+                "n|col|public.chain.id",
+                "e|uniqueness|public.chain.id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "market"],
+            "writes": [
+                "s|fk|public.market.market_exchangeId_exchange_id_fkey",
+                "n|fk|public.market.market_exchangeId_exchange_id_fkey",
+                "e|fk|public.market.market_exchangeId_exchange_id_fkey",
+                "n|con|public.market.market_exchangeId_exchange_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.market",
+                "n|sch|public",
+                "n|tbl|public.exchange",
+                "n|sch|public",
+                "n|col|public.market.exchangeId",
+                "n|col|public.exchange.id",
+                "e|uniqueness|public.exchange.id"
+            ]
+        },
+        {
+            "statementType": "create_fk",
+            "statementTarget": ["table", "public", "market"],
+            "writes": [
+                "s|fk|public.market.market_cryptocurrencyId_cryptocurrency_id_fkey",
+                "n|fk|public.market.market_cryptocurrencyId_cryptocurrency_id_fkey",
+                "e|fk|public.market.market_cryptocurrencyId_cryptocurrency_id_fkey",
+                "n|con|public.market.market_cryptocurrencyId_cryptocurrency_id_fkey"
+            ],
+            "reads": [
+                "n|tbl|public.market",
+                "n|sch|public",
+                "n|tbl|public.cryptocurrency",
+                "n|sch|public",
+                "n|col|public.market.cryptocurrencyId",
+                "n|col|public.cryptocurrency.id",
+                "e|uniqueness|public.cryptocurrency.id"
+            ]
+        }
+    ],
     "ddl": [
         {
-            "values": ["usdt", "idr"],
-            "name": "exchangeBaseCurrency",
-            "entityType": "enums",
-            "schema": "public"
-        },
-        {
-            "isRlsEnabled": false,
+            "schema": "public",
             "name": "chain_link",
-            "entityType": "tables",
-            "schema": "public"
+            "isRlsEnabled": false,
+            "entityType": "tables"
         },
         {
-            "isRlsEnabled": false,
+            "schema": "public",
             "name": "chain",
-            "entityType": "tables",
-            "schema": "public"
+            "isRlsEnabled": false,
+            "entityType": "tables"
         },
         {
-            "isRlsEnabled": false,
+            "schema": "public",
             "name": "cryptocurrency",
-            "entityType": "tables",
-            "schema": "public"
+            "isRlsEnabled": false,
+            "entityType": "tables"
         },
         {
-            "isRlsEnabled": false,
+            "schema": "public",
             "name": "exchange",
-            "entityType": "tables",
-            "schema": "public"
-        },
-        {
             "isRlsEnabled": false,
-            "name": "market",
-            "entityType": "tables",
-            "schema": "public"
+            "entityType": "tables"
         },
         {
+            "schema": "public",
+            "name": "market",
+            "isRlsEnabled": false,
+            "entityType": "tables"
+        },
+        {
+            "schema": "public",
+            "name": "exchangeBaseCurrency",
+            "values": ["usdt", "idr"],
+            "entityType": "enums"
+        },
+        {
+            "schema": "public",
+            "table": "chain_link",
+            "name": "id",
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -57,25 +220,12 @@
                 "cache": 1,
                 "cycle": false
             },
-            "name": "id",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain_link"
+            "entityType": "columns"
         },
         {
-            "type": "integer",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": null,
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "chain_link",
             "name": "marketId",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain_link"
-        },
-        {
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -83,25 +233,25 @@
             "default": null,
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain_link",
             "name": "chainId",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain_link"
-        },
-        {
-            "type": "boolean",
+            "type": "integer",
             "typeSchema": null,
             "notNull": true,
             "dimensions": 0,
-            "default": "true",
+            "default": null,
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain_link",
             "name": "withdrawEnabled",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain_link"
-        },
-        {
             "type": "boolean",
             "typeSchema": null,
             "notNull": true,
@@ -109,25 +259,25 @@
             "default": "true",
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain_link",
             "name": "depositEnabled",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain_link"
-        },
-        {
-            "type": "timestamp",
+            "type": "boolean",
             "typeSchema": null,
             "notNull": true,
             "dimensions": 0,
-            "default": "now()",
+            "default": "true",
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain_link",
             "name": "createdAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain_link"
-        },
-        {
             "type": "timestamp",
             "typeSchema": null,
             "notNull": true,
@@ -135,12 +285,25 @@
             "default": "now()",
             "generated": null,
             "identity": null,
-            "name": "updatedAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain_link"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "chain_link",
+            "name": "updatedAt",
+            "type": "timestamp",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": "now()",
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain",
+            "name": "id",
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -157,25 +320,12 @@
                 "cache": 1,
                 "cycle": false
             },
-            "name": "id",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain"
+            "entityType": "columns"
         },
         {
-            "type": "varchar(255)",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": null,
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "chain",
             "name": "name",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain"
-        },
-        {
             "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
@@ -183,25 +333,25 @@
             "default": null,
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain",
             "name": "code",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain"
-        },
-        {
-            "type": "timestamp",
+            "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
             "dimensions": 0,
-            "default": "now()",
+            "default": null,
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain",
             "name": "createdAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain"
-        },
-        {
             "type": "timestamp",
             "typeSchema": null,
             "notNull": true,
@@ -209,12 +359,25 @@
             "default": "now()",
             "generated": null,
             "identity": null,
-            "name": "updatedAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "chain"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "chain",
+            "name": "updatedAt",
+            "type": "timestamp",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": "now()",
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "cryptocurrency",
+            "name": "id",
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -231,25 +394,12 @@
                 "cache": 1,
                 "cycle": false
             },
-            "name": "id",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
+            "entityType": "columns"
         },
         {
-            "type": "varchar(255)",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": null,
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "cryptocurrency",
             "name": "name",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
-        },
-        {
             "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
@@ -257,12 +407,12 @@
             "default": null,
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "cryptocurrency",
             "name": "symbol",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
-        },
-        {
             "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
@@ -270,12 +420,12 @@
             "default": null,
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "cryptocurrency",
             "name": "slug",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
-        },
-        {
             "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
@@ -283,12 +433,25 @@
             "default": null,
             "generated": null,
             "identity": null,
-            "name": "logo",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "cryptocurrency",
+            "name": "logo",
+            "type": "varchar(255)",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": null,
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "cryptocurrency",
+            "name": "cmcId",
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -296,25 +459,12 @@
             "default": null,
             "generated": null,
             "identity": null,
-            "name": "cmcId",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
+            "entityType": "columns"
         },
         {
-            "type": "timestamp",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": "now()",
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "cryptocurrency",
             "name": "createdAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
-        },
-        {
             "type": "timestamp",
             "typeSchema": null,
             "notNull": true,
@@ -322,12 +472,25 @@
             "default": "now()",
             "generated": null,
             "identity": null,
-            "name": "updatedAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "cryptocurrency"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "cryptocurrency",
+            "name": "updatedAt",
+            "type": "timestamp",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": "now()",
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "exchange",
+            "name": "id",
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -344,12 +507,12 @@
                 "cache": 1,
                 "cycle": false
             },
-            "name": "id",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "exchange",
+            "name": "cmcId",
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -357,25 +520,12 @@
             "default": null,
             "generated": null,
             "identity": null,
-            "name": "cmcId",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
+            "entityType": "columns"
         },
         {
-            "type": "varchar(255)",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": null,
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "exchange",
             "name": "name",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
-        },
-        {
             "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
@@ -383,12 +533,12 @@
             "default": null,
             "generated": null,
             "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "exchange",
             "name": "slug",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
-        },
-        {
             "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
@@ -396,12 +546,25 @@
             "default": null,
             "generated": null,
             "identity": null,
-            "name": "logo",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "exchange",
+            "name": "logo",
+            "type": "varchar(255)",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": null,
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "exchange",
+            "name": "registeredOnCmc",
             "type": "boolean",
             "typeSchema": null,
             "notNull": true,
@@ -409,12 +572,12 @@
             "default": "true",
             "generated": null,
             "identity": null,
-            "name": "registeredOnCmc",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "exchange",
+            "name": "baseCurrency",
             "type": "exchangeBaseCurrency",
             "typeSchema": "public",
             "notNull": true,
@@ -422,25 +585,12 @@
             "default": null,
             "generated": null,
             "identity": null,
-            "name": "baseCurrency",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
+            "entityType": "columns"
         },
         {
-            "type": "timestamp",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": "now()",
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "exchange",
             "name": "createdAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
-        },
-        {
             "type": "timestamp",
             "typeSchema": null,
             "notNull": true,
@@ -448,12 +598,25 @@
             "default": "now()",
             "generated": null,
             "identity": null,
-            "name": "updatedAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "exchange"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "exchange",
+            "name": "updatedAt",
+            "type": "timestamp",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": "now()",
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "market",
+            "name": "id",
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -470,25 +633,12 @@
                 "cache": 1,
                 "cycle": false
             },
-            "name": "id",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "market"
+            "entityType": "columns"
         },
         {
-            "type": "integer",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": null,
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "market",
             "name": "exchangeId",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "market"
-        },
-        {
             "type": "integer",
             "typeSchema": null,
             "notNull": true,
@@ -496,12 +646,25 @@
             "default": null,
             "generated": null,
             "identity": null,
-            "name": "cryptocurrencyId",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "market"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "market",
+            "name": "cryptocurrencyId",
+            "type": "integer",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": null,
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "market",
+            "name": "exchangeSymbol",
             "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
@@ -509,25 +672,12 @@
             "default": null,
             "generated": null,
             "identity": null,
-            "name": "exchangeSymbol",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "market"
+            "entityType": "columns"
         },
         {
-            "type": "timestamp",
-            "typeSchema": null,
-            "notNull": true,
-            "dimensions": 0,
-            "default": "now()",
-            "generated": null,
-            "identity": null,
+            "schema": "public",
+            "table": "market",
             "name": "createdAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "market"
-        },
-        {
             "type": "timestamp",
             "typeSchema": null,
             "notNull": true,
@@ -535,12 +685,25 @@
             "default": "now()",
             "generated": null,
             "identity": null,
-            "name": "updatedAt",
-            "entityType": "columns",
-            "schema": "public",
-            "table": "market"
+            "entityType": "columns"
         },
         {
+            "schema": "public",
+            "table": "market",
+            "name": "updatedAt",
+            "type": "timestamp",
+            "typeSchema": null,
+            "notNull": true,
+            "dimensions": 0,
+            "default": "now()",
+            "generated": null,
+            "identity": null,
+            "entityType": "columns"
+        },
+        {
+            "schema": "public",
+            "table": "chain_link",
+            "name": "chain_link_marketId_market_id_fkey",
             "nameExplicit": false,
             "columns": ["marketId"],
             "schemaTo": "public",
@@ -548,12 +711,12 @@
             "columnsTo": ["id"],
             "onUpdate": "CASCADE",
             "onDelete": "CASCADE",
-            "name": "chain_link_marketId_market_id_fkey",
-            "entityType": "fks",
-            "schema": "public",
-            "table": "chain_link"
+            "entityType": "fks"
         },
         {
+            "schema": "public",
+            "table": "chain_link",
+            "name": "chain_link_chainId_chain_id_fkey",
             "nameExplicit": false,
             "columns": ["chainId"],
             "schemaTo": "public",
@@ -561,12 +724,12 @@
             "columnsTo": ["id"],
             "onUpdate": "CASCADE",
             "onDelete": "CASCADE",
-            "name": "chain_link_chainId_chain_id_fkey",
-            "entityType": "fks",
-            "schema": "public",
-            "table": "chain_link"
+            "entityType": "fks"
         },
         {
+            "schema": "public",
+            "table": "market",
+            "name": "market_exchangeId_exchange_id_fkey",
             "nameExplicit": false,
             "columns": ["exchangeId"],
             "schemaTo": "public",
@@ -574,12 +737,12 @@
             "columnsTo": ["id"],
             "onUpdate": "CASCADE",
             "onDelete": "CASCADE",
-            "name": "market_exchangeId_exchange_id_fkey",
-            "entityType": "fks",
-            "schema": "public",
-            "table": "market"
+            "entityType": "fks"
         },
         {
+            "schema": "public",
+            "table": "market",
+            "name": "market_cryptocurrencyId_cryptocurrency_id_fkey",
             "nameExplicit": false,
             "columns": ["cryptocurrencyId"],
             "schemaTo": "public",
@@ -587,96 +750,92 @@
             "columnsTo": ["id"],
             "onUpdate": "CASCADE",
             "onDelete": "CASCADE",
-            "name": "market_cryptocurrencyId_cryptocurrency_id_fkey",
-            "entityType": "fks",
-            "schema": "public",
-            "table": "market"
+            "entityType": "fks"
         },
         {
-            "columns": ["id"],
-            "nameExplicit": false,
-            "name": "chain_link_pkey",
             "schema": "public",
             "table": "chain_link",
+            "name": "chain_link_pkey",
+            "columns": ["id"],
+            "nameExplicit": false,
             "entityType": "pks"
         },
         {
-            "columns": ["id"],
-            "nameExplicit": false,
-            "name": "chain_pkey",
             "schema": "public",
             "table": "chain",
+            "name": "chain_pkey",
+            "columns": ["id"],
+            "nameExplicit": false,
             "entityType": "pks"
         },
         {
-            "columns": ["id"],
-            "nameExplicit": false,
-            "name": "cryptocurrency_pkey",
             "schema": "public",
             "table": "cryptocurrency",
+            "name": "cryptocurrency_pkey",
+            "columns": ["id"],
+            "nameExplicit": false,
             "entityType": "pks"
         },
         {
-            "columns": ["id"],
-            "nameExplicit": false,
-            "name": "exchange_pkey",
             "schema": "public",
             "table": "exchange",
-            "entityType": "pks"
-        },
-        {
+            "name": "exchange_pkey",
             "columns": ["id"],
             "nameExplicit": false,
-            "name": "market_pkey",
-            "schema": "public",
-            "table": "market",
             "entityType": "pks"
         },
         {
+            "schema": "public",
+            "table": "market",
+            "name": "market_pkey",
+            "columns": ["id"],
+            "nameExplicit": false,
+            "entityType": "pks"
+        },
+        {
+            "schema": "public",
+            "table": "chain",
+            "name": "chain_code_key",
             "nameExplicit": false,
             "columns": ["code"],
             "nullsNotDistinct": false,
-            "name": "chain_code_key",
-            "schema": "public",
-            "table": "chain",
             "entityType": "uniques"
         },
         {
-            "nameExplicit": false,
-            "columns": ["slug"],
-            "nullsNotDistinct": false,
+            "schema": "public",
+            "table": "cryptocurrency",
             "name": "cryptocurrency_slug_key",
-            "schema": "public",
-            "table": "cryptocurrency",
-            "entityType": "uniques"
-        },
-        {
-            "nameExplicit": false,
-            "columns": ["cmcId"],
-            "nullsNotDistinct": false,
-            "name": "cryptocurrency_cmcId_key",
-            "schema": "public",
-            "table": "cryptocurrency",
-            "entityType": "uniques"
-        },
-        {
-            "nameExplicit": false,
-            "columns": ["cmcId"],
-            "nullsNotDistinct": false,
-            "name": "exchange_cmcId_key",
-            "schema": "public",
-            "table": "exchange",
-            "entityType": "uniques"
-        },
-        {
             "nameExplicit": false,
             "columns": ["slug"],
             "nullsNotDistinct": false,
-            "name": "exchange_slug_key",
+            "entityType": "uniques"
+        },
+        {
+            "schema": "public",
+            "table": "cryptocurrency",
+            "name": "cryptocurrency_cmcId_key",
+            "nameExplicit": false,
+            "columns": ["cmcId"],
+            "nullsNotDistinct": false,
+            "entityType": "uniques"
+        },
+        {
             "schema": "public",
             "table": "exchange",
+            "name": "exchange_cmcId_key",
+            "nameExplicit": false,
+            "columns": ["cmcId"],
+            "nullsNotDistinct": false,
+            "entityType": "uniques"
+        },
+        {
+            "schema": "public",
+            "table": "exchange",
+            "name": "exchange_slug_key",
+            "nameExplicit": false,
+            "columns": ["slug"],
+            "nullsNotDistinct": false,
             "entityType": "uniques"
         }
-    ],
-    "renames": []
+    ]
 }

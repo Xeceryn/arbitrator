@@ -3,11 +3,11 @@ import { aot } from "elysia/plugin/aot/bun";
 import { bundleClientSideResources } from "./src/bundler";
 
 /**
- * AOT depends on `patches/elysia@2.0.0-rc.0.patch` (see lister/sender): the
- * stock rc.0 plugin strips cookie signing that `ws/route.mjs` — pulled in by
- * `websocket()` for the signal/worker streams — still imports, and emits a
- * bundle whose module order crashes at startup. Drop the patch on the next
- * `elysia` release and retest.
+ * AOT (`aot()` below) previously needed `patches/elysia@2.0.0-rc.0.patch`: stock
+ * rc.0 stripped cookie signing that `ws/route.mjs` — pulled in by
+ * `websocket()` for the signal/worker streams — still imported, and emitted a
+ * bundle whose module order crashed at startup. Both are fixed in
+ * `elysia@2.0.0-rc.6`, so the patch is gone.
  */
 const AOT = true;
 

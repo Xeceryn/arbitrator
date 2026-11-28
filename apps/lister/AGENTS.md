@@ -65,6 +65,11 @@ handler)` — options _before_ the handler. The v1 handler-first order still
   every 5 minutes from Indodax's public ticker; the receiver reads it for
   USDT/IDR conversion.
 - Migrations live in `apps/lister/migrations/`; generate them, don't hand-write.
+- `drizzle-kit@1.0.0-rc.6` bumped the Postgres snapshot format to `10`, so the
+  checked-in snapshots were rewritten once with `bunx drizzle-kit up` (schema
+  unchanged: `drizzle-kit check` passes and `generate` reports "No schema
+  changes"). Run `bunx drizzle-kit up` again after a further `drizzle-kit` bump
+  before `db:generate`, or it refuses to read the old snapshots.
 
 ## Docker
 
