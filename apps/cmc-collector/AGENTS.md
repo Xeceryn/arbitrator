@@ -20,15 +20,27 @@ bun test
 bun run src/index.ts --help
 ```
 
-Import options: `--prune` (delete delisted markets instead of disabling trading),
-`--dry-run`, `--no-unmapped-chain`, `--data-dir <path>`.
+Import options: `--prune` (Pintu only: delist absent markets), `--dry-run`,
+`--no-unmapped-chain`, `--data-dir <path>`.
 
 - Snapshots land in `apps/cmc-collector/data/` (gitignored).
 - Import requires the lister DB (`DATABASE_URL`) and a reachable lister service;
   it goes through `@arbitrator/sdk`'s Eden client, unwrapped by `must()` in
   `src/import.ts`.
-- Fresh markets are linked to the placeholder `UNMPD` chain unless
-  `--no-unmapped-chain` is passed (`src/config.ts`).
+- **Existing listings are the user's.** The import diff (`diffMarkets` in
+  `src/import.ts`, tested in `src/import.test.ts`) only creates markets lister
+  lacks and only delists markets the exchange dropped. A market that already
+  exists only gets `tradeEnabled` synced (suspended/resumed); its chain links
+  and `exchangeSymbol` are never reset, so replacing `UNMPD` with real chains
+  survives every import. A scraped ticker that differs from the stored one is
+  only a warning.
+- Only a **new listing** is linked to the placeholder `UNMPD` chain (unless
+  `--no-unmapped-chain`, `src/config.ts`). An existing market with no link is
+  left without one.
+- A listing missing from the scrape is **delisted**: the market is deleted,
+  cascading its chain links. This applies only to exchanges present in the
+  snapshot; a venue whose scrape came back empty is skipped entirely. Pintu
+  opts out unless `--prune`.
 - Scrape targets are configured in `src/config.ts` `EXCHANGE_TARGETS` — edit
   there, not inline. Each target has a `source`: `cmc` or `indodax`. Pintu is
   deliberately not in that list because it has no CMC ids; `--pintu` resolves
@@ -69,9 +81,10 @@ The dedicated `--indodax` / `bun run indodax` command is a live, Indodax-only
 reconcile. It creates/updates Indodax coins and markets, syncs trade and chain
 flags, prunes markets missing from the live pair list (cascading their chain
 links), and deletes coins left with no market on any exchange. It still uses the
-CMC coin map for canonical metadata, but never reads a CMC pair list. Because it
-prunes automatically, it is the safe way to run maintenance updates frequently
-without scraping every other venue.
+CMC coin map for canonical metadata, but never reads a CMC pair list. It is the
+safe way to run maintenance updates frequently without scraping every other
+venue. The maintenance sync is the one place an import writes to existing chain
+links: it toggles their withdraw/deposit flags but never adds or removes links.
 
 A full wipe of the existing Indodax assignments is still not scripted: the scan
 only deletes markets that are absent from the live pair list, so coins still
@@ -106,7 +119,7 @@ after a scan and add an alias (or fix the lister coin) when a new collision
 appears.
 
 Missing Pintu markets are left untouched by default because a skipped ticker
-must not disable an existing market; pass `--prune` to delete markets absent
+must not delist an existing market; pass `--prune` to delete markets absent
 from the live Pro list (and orphan coins). `--dry-run` prints the whole
 resolution and import diff without writing.
 

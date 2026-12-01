@@ -46,32 +46,27 @@ type CryptocurrencyUpdatePayload = NonNullable<
 
 export type ImportOptions = {
     /**
-     * Delete markets that are no longer listed instead of merely disabling
-     * trading. Off by default because deleting a market cascades its chain
-     * links (withdraw/deposit assignments).
+     * Delist markets that are in lister but absent from the snapshot, for the
+     * exchanges the snapshot covers. Delisting deletes the market (cascading
+     * its chain links). Default true; the Pintu scan turns it off unless
+     * `--prune`, because a ticker it could not resolve must not delist a real
+     * market.
      */
-    prune?: boolean;
+    delistMissing?: boolean;
     /** Log the diff without writing anything. */
     dryRun?: boolean;
     /**
-     * Link imported markets that have no chain yet to the placeholder
-     * `UNMPD` chain. Default true; markets that already have a real chain are
-     * left alone.
+     * Link newly listed markets to the placeholder `UNMPD` chain. Default true.
+     * Existing markets are never given a placeholder: their chain links belong
+     * to whoever mapped them.
      */
     unmappedChain?: boolean;
     /**
-     * After pruning, delete cryptocurrencies that no longer have a market on
-     * any exchange. Only the Indodax scan enables this: a coin still listed
-     * elsewhere is kept.
+     * After delisting, delete cryptocurrencies that no longer have a market on
+     * any exchange. Only the Indodax scan (and `--pintu --prune`) enable this:
+     * a coin still listed elsewhere is kept.
      */
     pruneOrphanCoins?: boolean;
-    /**
-     * Leave markets that are absent from the snapshot untouched instead of
-     * disabling or deleting them. The Pintu scan uses this because a symbol
-     * that could not be resolved (new ticker collision) must not silently
-     * disable an existing market. `prune` still wins when explicitly requested.
-     */
-    keepMissingMarkets?: boolean;
 };
 
 export type ImportSummary = {
@@ -81,8 +76,7 @@ export type ImportSummary = {
     markets: {
         created: number;
         updated: number;
-        disabled: number;
-        removed: number;
+        delisted: number;
     };
     chainLinks: { created: number; updated: number };
     warnings: string[];
@@ -90,6 +84,94 @@ export type ImportSummary = {
 
 const marketKey = (exchangeId: number, cryptocurrencyId: number) =>
     `${exchangeId}:${cryptocurrencyId}`;
+
+/** The market fields the reconcile reads from a lister row. */
+export type ExistingMarket = {
+    id: number;
+    exchangeId: number;
+    cryptocurrencyId: number;
+    exchangeSymbol: string;
+    tradeEnabled: boolean;
+};
+
+/** A snapshot market whose exchange and coin resolved to lister ids. */
+export type DesiredMarket = {
+    exchangeId: number;
+    cryptocurrencyId: number;
+    exchangeSymbol: string;
+    tradeEnabled: boolean;
+};
+
+export type MarketDiff = {
+    /** New listings: absent from lister, so they get created (and a chain). */
+    create: DesiredMarket[];
+    /** Listings both sides know about, with the only change we apply. */
+    matched: Array<{
+        existing: ExistingMarket;
+        desired: DesiredMarket;
+        /** Set when the exchange flipped trading; the only field synced. */
+        tradeEnabled?: boolean;
+        /**
+         * Set when the scraped ticker differs from lister's. Reported, never
+         * applied: the stored symbol may be a manual correction.
+         */
+        symbolDrift?: string;
+    }>;
+    /** In lister but gone from the exchange: delisted (deleted). */
+    delist: ExistingMarket[];
+};
+
+/**
+ * Diff lister's markets for the snapshot's exchanges against the snapshot.
+ *
+ * A listing that already exists is the user's: only `tradeEnabled` follows the
+ * exchange (suspended or resumed), nothing about it is removed or reset. Only
+ * listings missing from lister are created, and only listings missing from the
+ * exchange are delisted.
+ */
+export function diffMarkets(
+    existing: readonly ExistingMarket[],
+    desired: readonly DesiredMarket[],
+): MarketDiff {
+    const existingByKey = new Map(
+        existing.map((row) => [
+            marketKey(row.exchangeId, row.cryptocurrencyId),
+            row,
+        ]),
+    );
+    const diff: MarketDiff = { create: [], matched: [], delist: [] };
+    const seen = new Set<string>();
+
+    for (const market of desired) {
+        const key = marketKey(market.exchangeId, market.cryptocurrencyId);
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        const row = existingByKey.get(key);
+        if (!row) {
+            diff.create.push(market);
+            continue;
+        }
+
+        const entry: MarketDiff["matched"][number] = {
+            existing: row,
+            desired: market,
+        };
+        if (row.tradeEnabled !== market.tradeEnabled) {
+            entry.tradeEnabled = market.tradeEnabled;
+        }
+        if (row.exchangeSymbol !== market.exchangeSymbol) {
+            entry.symbolDrift = market.exchangeSymbol;
+        }
+        diff.matched.push(entry);
+    }
+
+    for (const [key, row] of existingByKey) {
+        if (!seen.has(key)) diff.delist.push(row);
+    }
+
+    return diff;
+}
 
 function warn(summary: ImportSummary, message: string): void {
     summary.warnings.push(message);
@@ -104,15 +186,22 @@ export async function pingLister(): Promise<void> {
 /**
  * Reconcile a locally scraped snapshot into the lister through its HTTP API.
  *
- * The snapshot is the source of truth for the exchanges it covers:
- * - missing exchanges/coins are created;
- * - renamed exchanges, changed logos and changed CMC ids are updated;
- * - market assignments are created, and their `exchangeSymbol` is corrected
- *   when the exchange renamed a ticker;
- * - markets that disappeared from the exchange are marked `tradeEnabled:false`
- *   (the collector's interpretation of "delisted"), or deleted with `--prune`;
- * - markets with no chain link get the placeholder `UNMPD` chain so routes can
- *   be built before real chains are mapped.
+ * The snapshot is the source of truth for which listings exist on the
+ * exchanges it covers, but not for how an existing listing is mapped:
+ * - missing exchanges/coins are created; renamed exchanges, changed logos and
+ *   changed CMC ids are updated;
+ * - a new listing (no lister market yet) is created and, with `unmappedChain`,
+ *   linked to the placeholder `UNMPD` chain so routes can be built before real
+ *   chains are mapped;
+ * - an existing listing only follows the exchange's trading state
+ *   (`tradeEnabled`). Its chain links and `exchangeSymbol` are left as they
+ *   are, so a user who replaced `UNMPD` with real chains keeps them, whether
+ *   trading is enabled or disabled. A ticker rename is reported as a warning;
+ * - a listing the exchange no longer has is delisted (deleted, cascading its
+ *   chain links), unless `delistMissing` is off;
+ * - Indodax's coin-wide maintenance state is the one exception that writes to
+ *   existing chain links: it toggles `withdrawEnabled`/`depositEnabled`, never
+ *   adding or removing a link.
  *
  * Exchanges absent from the snapshot are left untouched, so manually managed
  * venues (and their coins) are never removed by an import.
@@ -122,18 +211,17 @@ export async function importSnapshot(
     options: ImportOptions = {},
 ): Promise<ImportSummary> {
     const {
-        prune = false,
+        delistMissing = true,
         dryRun = false,
         unmappedChain = true,
         pruneOrphanCoins = false,
-        keepMissingMarkets = false,
     } = options;
 
     const summary: ImportSummary = {
         dryRun,
         exchanges: { created: 0, updated: 0 },
         cryptocurrencies: { created: 0, updated: 0, removed: 0 },
-        markets: { created: 0, updated: 0, disabled: 0, removed: 0 },
+        markets: { created: 0, updated: 0, delisted: 0 },
         chainLinks: { created: 0, updated: 0 },
         warnings: [],
     };
@@ -284,18 +372,11 @@ export async function importSnapshot(
         "list markets",
         await lister.market.get({ query: {} }),
     );
-    const dbMarketByKey = new Map(
-        allMarkets
-            .filter((row) => managedExchangeIds.has(row.exchangeId))
-            .map((row) => [
-                marketKey(row.exchangeId, row.cryptocurrencyId),
-                row,
-            ]),
+
+    const exchangeSlugById = new Map(
+        [...exchangeIdBySlug].map(([slug, id]) => [id, slug]),
     );
-
-    const wanted = new Set<string>();
-    const marketIdByKey = new Map<string, number>();
-
+    const desired: DesiredMarket[] = [];
     for (const record of snapshot.markets) {
         const exchangeId = exchangeIdBySlug.get(record.exchangeSlug);
         if (!exchangeId) {
@@ -312,77 +393,96 @@ export async function importSnapshot(
             continue;
         }
 
-        const key = marketKey(exchangeId, cryptocurrencyId);
-        wanted.add(key);
-
-        const existing = dbMarketByKey.get(key);
-        if (!existing) {
-            console.log(
-                `+ market ${record.exchangeSlug} ${record.exchangeSymbol} (cmc:${record.cryptocurrencyCmcId})`,
-            );
-            if (dryRun) {
-                marketIdByKey.set(key, syntheticId--);
-            } else {
-                const created = must(
-                    `assign market ${record.exchangeSlug} ${record.exchangeSymbol}`,
-                    await lister.market.assign.post({
-                        exchangeId,
-                        cryptocurrencyId,
-                        exchangeSymbol: record.exchangeSymbol,
-                        tradeEnabled: record.tradeEnabled,
-                    }),
-                );
-                marketIdByKey.set(key, created.id);
-            }
-            summary.markets.created += 1;
-            continue;
-        }
-
-        marketIdByKey.set(key, existing.id);
-
-        const changes: {
-            exchangeSymbol?: string;
-            tradeEnabled?: boolean;
-        } = {};
-        if (existing.exchangeSymbol !== record.exchangeSymbol) {
-            changes.exchangeSymbol = record.exchangeSymbol;
-        }
-        if (existing.tradeEnabled !== record.tradeEnabled) {
-            changes.tradeEnabled = record.tradeEnabled;
-        }
-
-        if (Object.keys(changes).length > 0) {
-            console.log(
-                `~ market ${record.exchangeSlug} ${existing.exchangeSymbol} -> ${record.exchangeSymbol}`,
-            );
-            if (!dryRun) {
-                must(
-                    `update market ${record.exchangeSlug} ${record.exchangeSymbol}`,
-                    await lister.market.patch({
-                        exchangeId,
-                        cryptocurrencyId,
-                        ...changes,
-                    }),
-                );
-            }
-            summary.markets.updated += 1;
-        }
+        desired.push({
+            exchangeId,
+            cryptocurrencyId,
+            exchangeSymbol: record.exchangeSymbol,
+            tradeEnabled: record.tradeEnabled,
+        });
     }
 
-    // Markets present in lister but gone from the exchange's snapshot.
+    const diff = diffMarkets(
+        allMarkets.filter((row) => managedExchangeIds.has(row.exchangeId)),
+        desired,
+    );
+    const marketLabel = (market: {
+        exchangeId: number;
+        cryptocurrencyId: number;
+        exchangeSymbol: string;
+    }) =>
+        `${exchangeSlugById.get(market.exchangeId) ?? market.exchangeId} ` +
+        `${market.exchangeSymbol} (coin:${market.cryptocurrencyId})`;
+
+    const marketIdByKey = new Map<string, number>();
+    /** Markets created in this run: the only ones that get a placeholder chain. */
+    const newMarketIds = new Set<number>();
+
+    for (const market of diff.create) {
+        const key = marketKey(market.exchangeId, market.cryptocurrencyId);
+        console.log(`+ market ${marketLabel(market)}`);
+
+        let marketId: number;
+        if (dryRun) {
+            marketId = syntheticId--;
+        } else {
+            const created = must(
+                `assign market ${marketLabel(market)}`,
+                await lister.market.assign.post({
+                    exchangeId: market.exchangeId,
+                    cryptocurrencyId: market.cryptocurrencyId,
+                    exchangeSymbol: market.exchangeSymbol,
+                    tradeEnabled: market.tradeEnabled,
+                }),
+            );
+            marketId = created.id;
+        }
+        marketIdByKey.set(key, marketId);
+        newMarketIds.add(marketId);
+        summary.markets.created += 1;
+    }
+
+    for (const entry of diff.matched) {
+        const { existing } = entry;
+        marketIdByKey.set(
+            marketKey(existing.exchangeId, existing.cryptocurrencyId),
+            existing.id,
+        );
+
+        if (entry.symbolDrift !== undefined) {
+            warn(
+                summary,
+                `market ${marketLabel(existing)} is listed as ` +
+                    `${entry.symbolDrift} on the exchange; kept ${existing.exchangeSymbol}`,
+            );
+        }
+
+        if (entry.tradeEnabled === undefined) continue;
+
+        console.log(
+            `~ market ${marketLabel(existing)} trade ${existing.tradeEnabled} -> ${entry.tradeEnabled}`,
+        );
+        if (!dryRun) {
+            must(
+                `update market ${marketLabel(existing)}`,
+                await lister.market.patch({
+                    exchangeId: existing.exchangeId,
+                    cryptocurrencyId: existing.cryptocurrencyId,
+                    tradeEnabled: entry.tradeEnabled,
+                }),
+            );
+        }
+        summary.markets.updated += 1;
+    }
+
+    // Listings lister has but the exchange no longer does.
     const removedMarkets: Array<{ id: number; cryptocurrencyId: number }> = [];
 
-    for (const [key, row] of dbMarketByKey) {
-        if (wanted.has(key)) continue;
-        if (keepMissingMarkets && !prune) continue;
-
-        if (prune) {
-            console.log(
-                `- market ${row.exchangeId}/${row.cryptocurrencyId} (${row.exchangeSymbol})`,
-            );
+    if (delistMissing) {
+        for (const row of diff.delist) {
+            console.log(`- market ${marketLabel(row)} delisted`);
             if (!dryRun) {
                 must(
-                    `unassign market ${row.exchangeId}/${row.cryptocurrencyId}`,
+                    `delist market ${marketLabel(row)}`,
                     await lister.market.unassign.post({
                         exchangeId: row.exchangeId,
                         cryptocurrencyId: row.cryptocurrencyId,
@@ -393,25 +493,7 @@ export async function importSnapshot(
                 id: row.id,
                 cryptocurrencyId: row.cryptocurrencyId,
             });
-            summary.markets.removed += 1;
-            continue;
-        }
-
-        if (row.tradeEnabled) {
-            console.log(
-                `x market ${row.exchangeId}/${row.cryptocurrencyId} (${row.exchangeSymbol}) delisted`,
-            );
-            if (!dryRun) {
-                must(
-                    `disable market ${row.exchangeId}/${row.cryptocurrencyId}`,
-                    await lister.market.patch({
-                        exchangeId: row.exchangeId,
-                        cryptocurrencyId: row.cryptocurrencyId,
-                        tradeEnabled: false,
-                    }),
-                );
-            }
-            summary.markets.disabled += 1;
+            summary.markets.delisted += 1;
         }
     }
 
@@ -471,12 +553,7 @@ export async function importSnapshot(
     }
 
     // -------------------------------------------------------------- chain link
-    if (wanted.size > 0) {
-        const existingLinks = must(
-            "list chain links",
-            await lister["chain-link"].get({ query: {} }),
-        );
-
+    if (marketIdByKey.size > 0) {
         // Indodax does not expose per-network state: `is_maintenance` is
         // coin-wide, so every chain link of the market shares one state. The
         // flags are applied both ways, which is what lets the scan turn
@@ -508,19 +585,13 @@ export async function importSnapshot(
             });
         }
 
-        if (unmappedChain) {
+        // Only a new listing gets the placeholder. An existing market with no
+        // link is left alone: someone removed UNMPD on purpose.
+        if (unmappedChain && newMarketIds.size > 0) {
             const unmappedChainId = await ensureUnmappedChain(dryRun);
 
             if (unmappedChainId !== undefined) {
-                const linkedMarketIds = new Set(
-                    existingLinks.map((link) => link.marketId),
-                );
-
-                for (const key of wanted) {
-                    const marketId = marketIdByKey.get(key);
-                    if (marketId === undefined) continue;
-                    if (linkedMarketIds.has(marketId)) continue;
-
+                for (const marketId of newMarketIds) {
                     const state = chainStateByMarketId.get(marketId);
                     const withdrawEnabled = state?.withdrawEnabled ?? true;
                     const depositEnabled = state?.depositEnabled ?? true;
@@ -544,30 +615,39 @@ export async function importSnapshot(
             }
         }
 
-        for (const link of existingLinks) {
-            const state = chainStateByMarketId.get(link.marketId);
-            if (!state) continue;
-            if (
-                link.withdrawEnabled === state.withdrawEnabled &&
-                link.depositEnabled === state.depositEnabled
-            ) {
-                continue;
-            }
-
-            console.log(
-                `~ chain link ${link.id} -> market ${link.marketId} ` +
-                    `(dep:${state.depositEnabled} wd:${state.withdrawEnabled})`,
+        if (chainStateByMarketId.size > 0) {
+            const existingLinks = must(
+                "list chain links",
+                await lister["chain-link"].get({ query: {} }),
             );
-            if (!dryRun) {
-                must(
-                    `update chain link ${link.id}`,
-                    await lister["chain-link"]({ id: link.id }).patch({
-                        withdrawEnabled: state.withdrawEnabled,
-                        depositEnabled: state.depositEnabled,
-                    }),
+
+            for (const link of existingLinks) {
+                // Links of markets created above already carry the state.
+                if (newMarketIds.has(link.marketId)) continue;
+                const state = chainStateByMarketId.get(link.marketId);
+                if (!state) continue;
+                if (
+                    link.withdrawEnabled === state.withdrawEnabled &&
+                    link.depositEnabled === state.depositEnabled
+                ) {
+                    continue;
+                }
+
+                console.log(
+                    `~ chain link ${link.id} -> market ${link.marketId} ` +
+                        `(dep:${state.depositEnabled} wd:${state.withdrawEnabled})`,
                 );
+                if (!dryRun) {
+                    must(
+                        `update chain link ${link.id}`,
+                        await lister["chain-link"]({ id: link.id }).patch({
+                            withdrawEnabled: state.withdrawEnabled,
+                            depositEnabled: state.depositEnabled,
+                        }),
+                    );
+                }
+                summary.chainLinks.updated += 1;
             }
-            summary.chainLinks.updated += 1;
         }
     }
 

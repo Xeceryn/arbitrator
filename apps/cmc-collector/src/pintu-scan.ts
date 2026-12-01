@@ -15,7 +15,7 @@ import {
 
 export type PintuScanOptions = {
     dryRun: boolean;
-    /** Delete Pintu markets missing from the live symbol list. */
+    /** Delist (delete) Pintu markets missing from the live symbol list. */
     prune: boolean;
     /** Link fresh markets to the `UNMPD` placeholder chain. */
     unmappedChain: boolean;
@@ -36,7 +36,7 @@ export type PintuScanResult = {
  * for review; the import then only sees ordinary CMC-id-shaped rows.
  *
  * Missing markets are left untouched unless `--prune` is passed: a ticker that
- * became ambiguous (two lister coins) must not silently disable an existing
+ * became ambiguous (two lister coins) must not silently delist an existing
  * market on the next scan.
  */
 export async function runPintuScan(
@@ -62,11 +62,10 @@ export async function runPintuScan(
     }
 
     const summary = await importSnapshot(buildPintuSnapshot(resolution), {
-        prune: options.prune,
+        delistMissing: options.prune,
         pruneOrphanCoins: options.prune,
         dryRun: options.dryRun,
         unmappedChain: options.unmappedChain,
-        keepMissingMarkets: !options.prune,
     });
 
     return { summary, report, reportPath };

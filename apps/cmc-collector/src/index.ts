@@ -105,9 +105,9 @@ Modes (default: --scrape):
   --all              Scrape, then import.
   --indodax          Scan https://indodax.com/api/pairs live and reconcile only
                      Indodax: toggle trade and every chain's withdraw/deposit
-                     from is_market_suspended/is_maintenance, delete markets no
+                     from is_market_suspended/is_maintenance, delist markets no
                      longer listed, and delete coins left with no market.
-                     Always prunes; no CMC pair scrape.
+                     No CMC pair scrape.
   --indodax-symbols  Regenerate the sender worker's Indodax websocket pair
                      table (apps/sender/src/workers/orderbooks/
                      indodax-symbols.ts) from https://indodax.com/api/pairs.
@@ -121,11 +121,16 @@ Modes (default: --scrape):
                      resolution audit is written to data/pintu-symbols.json.
                      Missing markets are left untouched unless --prune.
 
+Import behaviour (--import, --all, --indodax):
+  New listings are created and linked to the UNMPD placeholder chain.
+  Existing listings only follow the exchange's trade state: their chain links
+  and ticker are never reset, so mapped chains survive every import. Listings
+  missing from the scrape are delisted (deleted, with their chain links).
+
 Import options:
-  --prune            Delete delisted markets instead of disabling trading.
-                     (Deleting cascades the market's chain links.) With
-                     --pintu it also enables deleting absent markets; without
-                     it they are left untouched.
+  --prune            With --pintu: delist Pintu markets absent from the live
+                     list (and coins left with no market). Without it they are
+                     left untouched. The other imports always delist.
   --dry-run          Print the diff without writing (also works with --indodax
                      and --pintu).
   --out <path>       With --indodax-symbols: write somewhere other than the
@@ -162,7 +167,6 @@ async function runScrape(dataDir: string): Promise<void> {
 async function runImport(
     dataDir: string,
     options: {
-        prune: boolean;
         dryRun: boolean;
         unmappedChain: boolean;
     },
@@ -180,7 +184,7 @@ async function runImport(
 /**
  * Indodax-only live scan. Unlike `--all`, this never reads a CMC snapshot: it
  * re-fetches Indodax pairs, applies maintenance/suspension to the existing
- * assignments, removes markets the venue delisted (and coins left with no
+ * assignments, delists markets the venue dropped (and coins left with no
  * market), and only then falls back to CMC's coin map for canonical metadata.
  */
 async function runIndodaxScan(options: {
@@ -193,7 +197,6 @@ async function runIndodaxScan(options: {
     console.log("scanning indodax...");
     const snapshot = await scrape([INDODAX_TARGET]);
     const summary = await importSnapshot(snapshot, {
-        prune: true,
         pruneOrphanCoins: true,
         dryRun: options.dryRun,
         unmappedChain: options.unmappedChain,
@@ -260,7 +263,7 @@ function printSummary(summary: ImportSummary, label: string): void {
     );
     console.log(
         `${prefix}markets:          +${summary.markets.created} ~${summary.markets.updated} ` +
-            `disabled:${summary.markets.disabled} removed:${summary.markets.removed}`,
+            `delisted:${summary.markets.delisted}`,
     );
     console.log(
         `${prefix}chain links:      +${summary.chainLinks.created} ` +
@@ -285,7 +288,6 @@ async function main(): Promise<void> {
 
     if (options.mode === "import" || options.mode === "all") {
         await runImport(options.dataDir, {
-            prune: options.prune,
             dryRun: options.dryRun,
             unmappedChain: options.unmappedChain,
         });
