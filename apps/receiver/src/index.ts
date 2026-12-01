@@ -11,18 +11,44 @@ import { redis } from "bun";
 
 const logger = createLogger("arbitrator/receiver");
 
-const exchangeList = await lister.exchange.get({ query: { limit: -1 } });
-if (exchangeList.error) {
-    process.exit(1);
-}
-const exchanges = exchangeList.data.data;
 const exchangeSlugIdMap = new Map<string, number>();
 /** Exchanges that already quote prices in IDR (e.g. Indodax). */
 const idrExchangeSlugs = new Set<string>();
-for (const exchange of exchanges) {
-    exchangeSlugIdMap.set(exchange.slug, exchange.id);
-    if (exchange.baseCurrency === "idr") idrExchangeSlugs.add(exchange.slug);
+/**
+ * How often lister's exchange list is re-read. An exchange added while the
+ * receiver runs (a `--pintu`/`--mobee` import) gets its queue consumed within
+ * this interval instead of waiting for a restart.
+ */
+const EXCHANGE_REFRESH_MS = 60_000;
+
+type ExchangeRow = { id: number; slug: string; baseCurrency: string };
+
+/** Read every exchange from lister; `undefined` when lister is unreachable. */
+async function loadExchanges(): Promise<ExchangeRow[] | undefined> {
+    try {
+        const result = await lister.exchange.get({ query: { limit: -1 } });
+        return result.error ? undefined : result.data.data;
+    } catch {
+        return undefined;
+    }
 }
+
+/** Rebuild the slug -> id and IDR-quoted lookups from a fresh list. */
+function applyExchanges(exchanges: ExchangeRow[]): void {
+    exchangeSlugIdMap.clear();
+    idrExchangeSlugs.clear();
+    for (const exchange of exchanges) {
+        exchangeSlugIdMap.set(exchange.slug, exchange.id);
+        if (exchange.baseCurrency === "idr")
+            idrExchangeSlugs.add(exchange.slug);
+    }
+}
+
+const initialExchanges = await loadExchanges();
+if (!initialExchanges) {
+    process.exit(1);
+}
+applyExchanges(initialExchanges);
 /** Symbol whose last price is the USDT/IDR conversion rate. */
 const IDR_SYMBOL = "usdt";
 const IDR_FALLBACK = 17869;
@@ -216,21 +242,39 @@ async function handle(delivery: Delivery): Promise<void> {
 // block the others and the broker keeps a per-exchange backlog while no
 // receiver is up. `main.ts` runs one of these per CPU, so every process competes
 // on every queue.
-const subscriptions = exchanges.map((exchange) => {
-    const queue = Queues.orderbookFor(exchange.slug);
+//
+// The exchange list is re-read every `EXCHANGE_REFRESH_MS`: a new exchange gets
+// a consumer, so its backlog drains without a restart. A removed exchange keeps
+// its consumer; its messages are dropped as unknown (see `handle`).
+const consumedSlugs = new Set<string>();
+
+function consume(slug: string): void {
+    if (consumedSlugs.has(slug)) return;
+    consumedSlugs.add(slug);
+
+    const queue = Queues.orderbookFor(slug);
     const consumer = subscribe({
         queue,
         prefetch: 64,
         durable: true,
     });
     logger.info(`receiver-${process.pid} listening on ${queue}`);
-    return consumer;
-});
 
-await Promise.all(
-    subscriptions.map(async (consumer) => {
+    void (async () => {
         for await (const delivery of consumer) {
             await handle(delivery);
         }
-    }),
-);
+    })();
+}
+
+for (const slug of exchangeSlugIdMap.keys()) consume(slug);
+
+setInterval(async () => {
+    const exchanges = await loadExchanges();
+    if (!exchanges) {
+        logger.warn("exchange refresh failed; keeping the current list");
+        return;
+    }
+    applyExchanges(exchanges);
+    for (const exchange of exchanges) consume(exchange.slug);
+}, EXCHANGE_REFRESH_MS);

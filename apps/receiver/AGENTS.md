@@ -34,7 +34,12 @@ src/main-concurrent.ts supervisor for the concurrent path
   (`@arbitrator/lister/core/opportunity/opportunity`) and `@arbitrator/sdk` —
   **never sender internals.**
 - On startup it lists exchanges from lister to build a slug→id map and the set of
-  IDR-quoted exchanges. If lister is unreachable it `process.exit(1)`.
+  IDR-quoted exchanges. If lister is unreachable it `process.exit(1)`. The list
+  is re-read every 60 s (`EXCHANGE_REFRESH_MS`) and every new exchange gets a
+  consumer, so an exchange imported while the receiver runs (`--pintu`,
+  `--mobee`) is picked up without a restart. Before this, such a queue sat at
+  0 consumers and its opportunity legs stayed at price 0. A failed refresh
+  keeps the current list.
 - USDT/IDR rate comes from Redis key `last-price:usdt` (written by the lister
   cron), cached in-process for 5 minutes, fallback `17869`. IDR-quoted exchanges
   (e.g. Indodax) skip conversion.
