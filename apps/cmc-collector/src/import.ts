@@ -413,8 +413,39 @@ export async function importSnapshot(
         `${exchangeSlugById.get(market.exchangeId) ?? market.exchangeId} ` +
         `${market.exchangeSymbol} (coin:${market.cryptocurrencyId})`;
 
+    // Indodax does not expose per-network state: `is_maintenance` is
+    // coin-wide, so every chain link of the market shares one state. The
+    // flags are applied both ways, which is what lets the scan turn
+    // withdrawals back on when maintenance clears.
+    const chainStateByKey = new Map<
+        string,
+        { withdrawEnabled: boolean; depositEnabled: boolean }
+    >();
+    for (const record of snapshot.markets) {
+        if (record.chainSuspended === undefined) continue;
+        const exchangeId = exchangeIdBySlug.get(record.exchangeSlug);
+        const cryptocurrencyId = coinIdByCmcId.get(record.cryptocurrencyCmcId);
+        if (exchangeId === undefined || cryptocurrencyId === undefined)
+            continue;
+        chainStateByKey.set(marketKey(exchangeId, cryptocurrencyId), {
+            withdrawEnabled: !record.chainSuspended,
+            depositEnabled:
+                !record.chainSuspended && (record.depositEnabled ?? true),
+        });
+    }
+
+    // Only a new listing gets the placeholder; an existing market with no link
+    // is left alone (someone removed UNMPD on purpose). The link is written
+    // right after its market, not in a later pass: an import that dies midway
+    // must not leave created markets without their placeholder, because the
+    // next run sees them as existing and never links them.
+    const unmappedChainId =
+        unmappedChain && diff.create.length > 0
+            ? await ensureUnmappedChain(dryRun)
+            : undefined;
+
     const marketIdByKey = new Map<string, number>();
-    /** Markets created in this run: the only ones that get a placeholder chain. */
+    /** Markets created in this run: their links already carry the chain state. */
     const newMarketIds = new Set<number>();
 
     for (const market of diff.create) {
@@ -439,6 +470,28 @@ export async function importSnapshot(
         marketIdByKey.set(key, marketId);
         newMarketIds.add(marketId);
         summary.markets.created += 1;
+
+        if (unmappedChainId !== undefined) {
+            const state = chainStateByKey.get(key);
+            const withdrawEnabled = state?.withdrawEnabled ?? true;
+            const depositEnabled = state?.depositEnabled ?? true;
+            console.log(
+                `+ chain link ${UNMAPPED_CHAIN.code} -> market ${marketId} ` +
+                    `(dep:${depositEnabled} wd:${withdrawEnabled})`,
+            );
+            if (!dryRun) {
+                must(
+                    `add chain link for market ${marketId}`,
+                    await lister["chain-link"].post({
+                        marketId,
+                        chainId: unmappedChainId,
+                        withdrawEnabled,
+                        depositEnabled,
+                    }),
+                );
+            }
+            summary.chainLinks.created += 1;
+        }
     }
 
     for (const entry of diff.matched) {
@@ -554,65 +607,14 @@ export async function importSnapshot(
 
     // -------------------------------------------------------------- chain link
     if (marketIdByKey.size > 0) {
-        // Indodax does not expose per-network state: `is_maintenance` is
-        // coin-wide, so every chain link of the market shares one state. The
-        // flags are applied both ways, which is what lets the scan turn
-        // withdrawals back on when maintenance clears.
         const chainStateByMarketId = new Map<
             number,
             { withdrawEnabled: boolean; depositEnabled: boolean }
         >();
-        for (const record of snapshot.markets) {
-            if (record.chainSuspended === undefined) continue;
-
-            const exchangeId = exchangeIdBySlug.get(record.exchangeSlug);
-            const cryptocurrencyId = coinIdByCmcId.get(
-                record.cryptocurrencyCmcId,
-            );
-            if (exchangeId === undefined || cryptocurrencyId === undefined) {
-                continue;
-            }
-
-            const marketId = marketIdByKey.get(
-                marketKey(exchangeId, cryptocurrencyId),
-            );
-            if (marketId === undefined) continue;
-
-            chainStateByMarketId.set(marketId, {
-                withdrawEnabled: !record.chainSuspended,
-                depositEnabled:
-                    !record.chainSuspended && (record.depositEnabled ?? true),
-            });
-        }
-
-        // Only a new listing gets the placeholder. An existing market with no
-        // link is left alone: someone removed UNMPD on purpose.
-        if (unmappedChain && newMarketIds.size > 0) {
-            const unmappedChainId = await ensureUnmappedChain(dryRun);
-
-            if (unmappedChainId !== undefined) {
-                for (const marketId of newMarketIds) {
-                    const state = chainStateByMarketId.get(marketId);
-                    const withdrawEnabled = state?.withdrawEnabled ?? true;
-                    const depositEnabled = state?.depositEnabled ?? true;
-                    console.log(
-                        `+ chain link ${UNMAPPED_CHAIN.code} -> market ${marketId} ` +
-                            `(dep:${depositEnabled} wd:${withdrawEnabled})`,
-                    );
-                    if (!dryRun) {
-                        must(
-                            `add chain link for market ${marketId}`,
-                            await lister["chain-link"].post({
-                                marketId,
-                                chainId: unmappedChainId,
-                                withdrawEnabled,
-                                depositEnabled,
-                            }),
-                        );
-                    }
-                    summary.chainLinks.created += 1;
-                }
-            }
+        for (const [key, state] of chainStateByKey) {
+            const marketId = marketIdByKey.get(key);
+            if (marketId !== undefined)
+                chainStateByMarketId.set(marketId, state);
         }
 
         if (chainStateByMarketId.size > 0) {

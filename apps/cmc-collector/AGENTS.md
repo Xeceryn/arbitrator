@@ -36,7 +36,9 @@ Import options: `--prune` (Pintu only: delist absent markets), `--dry-run`,
   only a warning.
 - Only a **new listing** is linked to the placeholder `UNMPD` chain (unless
   `--no-unmapped-chain`, `src/config.ts`). An existing market with no link is
-  left without one.
+  left without one. The link is posted right after its market is created,
+  never in a later pass: an import that died between the two left markets
+  that every later run treats as existing, so they never got `UNMPD`.
 - A listing missing from the scrape is **delisted**: the market is deleted,
   cascading its chain links. This applies only to exchanges present in the
   snapshot; a venue whose scrape came back empty is skipped entirely. Pintu
