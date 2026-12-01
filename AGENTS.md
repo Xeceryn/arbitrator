@@ -53,7 +53,8 @@ done.
 - `apps/ui` — server-rendered htmx app `:3000` (Elysia v2).
 - `apps/cmc-collector` — CMC scrape/import CLI, plus an Indodax-only live scan
   (`bun run indodax`) for listings, trade and chain maintenance state, a Pintu
-  Pro scan (`bun run pintu`) that resolves CMC-less tickers against lister, and
+  Pro scan (`bun run pintu`) that resolves CMC-less tickers against lister, a
+  Mobee scan (`bun run mobee`, IDR pairs resolved by CMC slug), and
   the generator for the sender's Indodax websocket pair table
   (`bun run indodax:symbols`).
 - `apps/chain-metadata-collector` — per-exchange coin/chain crawl → lister chains

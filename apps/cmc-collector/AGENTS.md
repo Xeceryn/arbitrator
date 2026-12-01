@@ -1,7 +1,7 @@
 # apps/cmc-collector
 
 CLI that scrapes CoinMarketCap's **keyless** public `data-api` (plus Indodax's
-`api/pairs` and Pintu's Pro web APIs) and imports a snapshot into the lister
+`api/pairs`, Pintu's Pro web APIs and Mobee's web APIs) and imports a snapshot into the lister
 database. No API key needed.
 
 ## Run
@@ -13,6 +13,7 @@ bun run sync     # --all: scrape then import
 bun run indodax  # --indodax: live Indodax-only reconcile (no CMC pair scrape)
 bun run indodax:symbols  # regenerate the sender's Indodax websocket pair table
 bun run pintu    # --pintu: live Pintu Pro reconcile (symbol-matched, no CMC ids)
+bun run mobee    # --mobee: live Mobee reconcile (IDR pairs, CMC-slug matched)
 bun run typecheck
 bun test
 
@@ -20,7 +21,7 @@ bun test
 bun run src/index.ts --help
 ```
 
-Import options: `--prune` (Pintu only: delist absent markets), `--dry-run`,
+Import options: `--prune` (Pintu/Mobee only: delist absent markets), `--dry-run`,
 `--no-unmapped-chain`, `--data-dir <path>`.
 
 - Snapshots land in `apps/cmc-collector/data/` (gitignored).
@@ -42,7 +43,7 @@ Import options: `--prune` (Pintu only: delist absent markets), `--dry-run`,
 - A listing missing from the scrape is **delisted**: the market is deleted,
   cascading its chain links. This applies only to exchanges present in the
   snapshot; a venue whose scrape came back empty is skipped entirely. Pintu
-  opts out unless `--prune`.
+  and Mobee opt out unless `--prune`.
 - Scrape targets are configured in `src/config.ts` `EXCHANGE_TARGETS` — edit
   there, not inline. Each target has a `source`: `cmc` or `indodax`. Pintu is
   deliberately not in that list because it has no CMC ids; `--pintu` resolves
@@ -129,6 +130,43 @@ Pintu markets start on the `UNMPD` placeholder like every new market. Chain
 mapping is intentionally deferred (the wallet catalogue exposes networks, but
 the initial import does not need them).
 
+## Mobee special case
+
+Mobee (`mobee.com`) is not on CMC and has no documented public API. The
+`--mobee` / `bun run mobee` scan reads the keyless endpoints behind
+`mobee.com/app/spot-trade` (found by watching the page's network traffic):
+
+- `service-v2.mobee.com/v1/market/summary` — coins grouped by tag; the `All`
+  tag is the universe, each coin lists its quote pairs (`IDR`, `USDT`, `USDC`).
+  Only coins with an `IDR` pair are kept.
+- `service-v2.mobee.com/v1/modulus/utils/coin-stats` — metadata keyed by
+  lower-case ticker. `data_source: "CoinMarketCap"` rows carry the CMC `slug`;
+  `Internal`/`CoinGecko` rows put a pair name or a CoinGecko slug there instead.
+
+Resolution (`resolveMobeeCoins`, tested in `src/mobee.test.ts`):
+
+1. a CMC slug found in the active coin map (`fetchCoinMapBySlug`) — ~90% of
+   coins, including Mobee tickers that differ from CMC's (`NVDAX` is CMC
+   `NVDAON`);
+2. `MOBEE_SYMBOL_ALIASES`;
+3. exactly one lister coin with the same ticker (also catches CMC slugs that
+   were renamed since Mobee copied them: `eigenlayer` -> `eigencloud`);
+4. a synthetic id from Pintu's allocator and reserved range.
+
+A single-candidate ticker match can still be the wrong coin: Mobee's `MGO` is
+MetaGO, not Mango Network. Such tickers go in `MOBEE_DISTINCT_SYMBOLS`, which
+skips step 3 and gives them their own synthetic id. Names cannot automate this
+(`EIGEN` is "EigenLayer" on Mobee and "EigenCloud" in lister). After a scan,
+check the `source: "db"` rows in the report against the other venues' prices.
+
+Several lister candidates (`RAI`) is a conflict: reported in
+`data/mobee-symbols.json` and skipped. `market.exchangeSymbol` is Mobee's own
+ticker, which is what the sender worker subscribes with. Tokenized stocks
+(xStocks/Ondo) are kept: they are CMC-listed tokens. The exchange row is
+`slug: mobee`, placeholder `cmcId` 42070, `registeredOnCmc: false`. Like Pintu,
+missing markets are only delisted with `--prune`; `--dry-run` prints the diff.
+
 Files: `index.ts` (CLI/arg parsing), `scrape.ts`, `import.ts`, `storage.ts`,
 `cmc.ts`, `indodax.ts`, `indodax-symbols.ts`, `pintu.ts`, `pintu-scan.ts`,
+`mobee.ts`, `mobee-scan.ts`,
 `metadata.ts`, `market-pairs.ts`, `config.ts`, `types.ts`.

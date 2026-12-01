@@ -23,15 +23,8 @@ type CoinMapResponse = {
     };
 };
 
-/**
- * Fetch the keyless coin map once and keep only the requested ids.
- *
- * The map is the canonical source for a coin's `name`/`symbol`/`slug`; the
- * per-exchange ticker comes from the market-pairs response instead.
- */
-export async function fetchCoinMap(
-    ids: ReadonlySet<number>,
-): Promise<Map<number, CoinMapEntry>> {
+/** Fetch every active coin in the keyless coin map (one request). */
+async function fetchCoinMapEntries(): Promise<CoinMapEntry[]> {
     const url = new URL(COIN_MAP_URL);
     url.searchParams.set("listing_status", COIN_MAP_LISTING_STATUS);
 
@@ -47,16 +40,38 @@ export async function fetchCoinMap(
         );
     }
 
-    const result = new Map<number, CoinMapEntry>();
-    for (const coin of body.data?.cryptoCurrencyMap ?? []) {
-        if (!ids.has(coin.id)) continue;
-        result.set(coin.id, {
-            id: coin.id,
-            name: coin.name,
-            symbol: coin.symbol,
-            slug: coin.slug,
-        });
-    }
+    return (body.data?.cryptoCurrencyMap ?? []).map((coin) => ({
+        id: coin.id,
+        name: coin.name,
+        symbol: coin.symbol,
+        slug: coin.slug,
+    }));
+}
 
+/**
+ * Fetch the coin map keyed by CMC slug (lower case). Used for venues that
+ * publish CMC slugs but no CMC ids (Mobee).
+ */
+export async function fetchCoinMapBySlug(): Promise<Map<string, CoinMapEntry>> {
+    const result = new Map<string, CoinMapEntry>();
+    for (const coin of await fetchCoinMapEntries()) {
+        result.set(coin.slug.toLowerCase(), coin);
+    }
+    return result;
+}
+
+/**
+ * Fetch the keyless coin map once and keep only the requested ids.
+ *
+ * The map is the canonical source for a coin's `name`/`symbol`/`slug`; the
+ * per-exchange ticker comes from the market-pairs response instead.
+ */
+export async function fetchCoinMap(
+    ids: ReadonlySet<number>,
+): Promise<Map<number, CoinMapEntry>> {
+    const result = new Map<number, CoinMapEntry>();
+    for (const coin of await fetchCoinMapEntries()) {
+        if (ids.has(coin.id)) result.set(coin.id, coin);
+    }
     return result;
 }

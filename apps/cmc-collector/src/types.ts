@@ -13,7 +13,7 @@ export type ExchangeSnapshot = {
     logo: string;
     baseCurrency: ExchangeBaseCurrency;
     /**
-     * False for venues with no CoinMarketCap identity (Pintu). Omitted means
+     * False for venues with no CoinMarketCap identity (Pintu, Mobee). Omitted means
      * true, so CMC/Indodax snapshots stay unchanged.
      */
     registeredOnCmc?: boolean;
@@ -57,11 +57,12 @@ export type MarketSnapshot = {
     depositEnabled?: boolean;
 };
 
-/** Where a snapshot's rows came from. Indodax and Pintu use their own APIs. */
+/** Where a snapshot's rows came from. Indodax, Pintu and Mobee use their own APIs. */
 export type SnapshotSource =
     | "coinmarketcap-public"
     | "indodax-public"
     | "pintu-public"
+    | "mobee-public"
     | "coinmarketcap-public+indodax-public";
 
 /** The full local snapshot written by `--scrape` and read by `--import`. */

@@ -11,7 +11,8 @@ type Mode =
     | "all"
     | "indodax"
     | "indodax-symbols"
-    | "pintu";
+    | "pintu"
+    | "mobee";
 
 type CliOptions = {
     mode: Mode;
@@ -30,11 +31,13 @@ function parseArgs(argv: string[]): CliOptions {
         argv.includes("--indodax") || argv.includes("--indodax-scan");
     const wantsSymbols = argv.includes("--indodax-symbols");
     const wantsPintu = argv.includes("--pintu");
+    const wantsMobee = argv.includes("--mobee");
     const wantsScrape = argv.includes("--scrape") || wantsAll;
     const wantsImport = argv.includes("--import") || wantsAll;
 
     let mode: Mode = "scrape";
-    if (wantsPintu) mode = "pintu";
+    if (wantsMobee) mode = "mobee";
+    else if (wantsPintu) mode = "pintu";
     else if (wantsSymbols) mode = "indodax-symbols";
     else if (wantsIndodax) mode = "indodax";
     else if (wantsImport && wantsScrape) mode = "all";
@@ -62,6 +65,7 @@ function parseArgs(argv: string[]): CliOptions {
         "--indodax-scan",
         "--indodax-symbols",
         "--pintu",
+        "--mobee",
         "--prune",
         "--dry-run",
         "--no-unmapped-chain",
@@ -94,7 +98,7 @@ function parseArgs(argv: string[]): CliOptions {
 }
 
 function printHelp(): void {
-    console.log(`cmc-collector — scrape CoinMarketCap + Indodax + Pintu into lister
+    console.log(`cmc-collector — scrape CoinMarketCap + Indodax + Pintu + Mobee into lister
 
 Usage:
   bun run src/index.ts [options]
@@ -120,6 +124,12 @@ Modes (default: --scrape):
                      Tokenized stocks and non-IDR pairs are skipped. The
                      resolution audit is written to data/pintu-symbols.json.
                      Missing markets are left untouched unless --prune.
+  --mobee            Scan Mobee live (IDR pairs only). Mobee is not on CMC,
+                     but its coin metadata carries CMC slugs, which resolve to
+                     real CMC ids; coins without one are matched by ticker like
+                     Pintu. The resolution audit is written to
+                     data/mobee-symbols.json. Missing markets are left
+                     untouched unless --prune.
 
 Import behaviour (--import, --all, --indodax):
   New listings are created and linked to the UNMPD placeholder chain.
@@ -128,11 +138,12 @@ Import behaviour (--import, --all, --indodax):
   missing from the scrape are delisted (deleted, with their chain links).
 
 Import options:
-  --prune            With --pintu: delist Pintu markets absent from the live
-                     list (and coins left with no market). Without it they are
-                     left untouched. The other imports always delist.
-  --dry-run          Print the diff without writing (also works with --indodax
-                     and --pintu).
+  --prune            With --pintu / --mobee: delist that venue's markets absent
+                     from the live list (and coins left with no market).
+                     Without it they are left untouched. The other imports
+                     always delist.
+  --dry-run          Print the diff without writing (also works with --indodax,
+                     --pintu and --mobee).
   --out <path>       With --indodax-symbols: write somewhere other than the
                      sender worker file.
   --no-unmapped-chain
@@ -143,10 +154,11 @@ General:
   -h, --help         Show this help.
 
 Environment:
-  DATABASE_URL       lister database (required for --import/--indodax/--pintu).
+  DATABASE_URL       lister database (required for --import/--indodax/--pintu/
+                     --mobee).
 
 All scraping is keyless: CMC's public data-api for the CMC venues, Indodax's
-public pair list, and Pintu's Pro web APIs.`);
+public pair list, Pintu's Pro web APIs and Mobee's web APIs.`);
 }
 
 async function runScrape(dataDir: string): Promise<void> {
@@ -221,6 +233,24 @@ async function runPintuReconcile(options: {
 
     console.log(`pintu report: ${reportPath}`);
     printSummary(summary, "pintu scan");
+}
+
+/**
+ * Mobee-only live scan. Resolves Mobee's IDR coins (CMC slug first, ticker
+ * fallback) and reports the resolution before importing.
+ */
+async function runMobeeReconcile(options: {
+    dryRun: boolean;
+    prune: boolean;
+    unmappedChain: boolean;
+    dataDir: string;
+}): Promise<void> {
+    const { runMobeeScan } = await import("./mobee-scan");
+
+    const { summary, reportPath } = await runMobeeScan(options);
+
+    console.log(`mobee report: ${reportPath}`);
+    printSummary(summary, "mobee scan");
 }
 
 async function runIndodaxSymbols(options: {
@@ -304,6 +334,15 @@ async function main(): Promise<void> {
         await runIndodaxSymbols({
             dryRun: options.dryRun,
             outPath: options.outPath,
+        });
+    }
+
+    if (options.mode === "mobee") {
+        await runMobeeReconcile({
+            dryRun: options.dryRun,
+            prune: options.prune,
+            unmappedChain: options.unmappedChain,
+            dataDir: options.dataDir,
         });
     }
 

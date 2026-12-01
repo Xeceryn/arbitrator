@@ -48,7 +48,7 @@ export type ImportOptions = {
     /**
      * Delist markets that are in lister but absent from the snapshot, for the
      * exchanges the snapshot covers. Delisting deletes the market (cascading
-     * its chain links). Default true; the Pintu scan turns it off unless
+     * its chain links). Default true; the Pintu and Mobee scans turn it off unless
      * `--prune`, because a ticker it could not resolve must not delist a real
      * market.
      */
@@ -63,7 +63,7 @@ export type ImportOptions = {
     unmappedChain?: boolean;
     /**
      * After delisting, delete cryptocurrencies that no longer have a market on
-     * any exchange. Only the Indodax scan (and `--pintu --prune`) enable this:
+     * any exchange. Only the Indodax scan (and `--pintu`/`--mobee --prune`) enable this:
      * a coin still listed elsewhere is kept.
      */
     pruneOrphanCoins?: boolean;

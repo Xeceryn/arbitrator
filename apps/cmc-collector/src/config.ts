@@ -5,13 +5,15 @@
  * exposes the per-exchange market pairs (and therefore each exchange's own
  * ticker for a coin). No Pro API key is required.
  *
- * Two venues are scraped from their own APIs instead:
+ * Some venues are scraped from their own APIs instead:
  *
  * - Indodax: CMC's pair list does not carry the tickers Indodax uses on its
  *   orderbook websocket, so that venue is read from its public
  *   `https://indodax.com/api/pairs` endpoint (see `src/indodax.ts`).
  * - Pintu: not registered on CMC, so its Pro symbol list and coin metadata come
  *   from the keyless web APIs behind `pintu.co.id/pro` (see `src/pintu.ts`).
+ * - Mobee: not registered on CMC; its pair list and coin metadata come from the
+ *   keyless APIs behind `mobee.com/app/spot-trade` (see `src/mobee.ts`).
  *
  * The quote currency is the filter applied to an exchange's market pairs: for
  * Indonesian venues we keep pairs quoted in IDR, for the global venues we keep
@@ -61,6 +63,31 @@ export const PINTU_LOGO_URL =
  */
 export const PINTU_EXCHANGE_CMC_ID = 42069;
 
+/**
+ * Mobee's keyless market summary (the spot-trade page's own data): every coin
+ * with its quote pairs (`IDR`, `USDT`, `USDC`), grouped by tag. The `All` tag
+ * is the full universe.
+ */
+export const MOBEE_MARKET_SUMMARY_URL =
+    "https://service-v2.mobee.com/v1/market/summary";
+
+/**
+ * Mobee's keyless per-coin metadata keyed by lower-case ticker. Most rows are
+ * sourced from CoinMarketCap and carry the CMC `slug`, which is how Mobee
+ * coins get a real CMC id.
+ */
+export const MOBEE_COIN_STATS_URL =
+    "https://service-v2.mobee.com/v1/modulus/utils/coin-stats";
+
+/** Mobee's public logo. */
+export const MOBEE_LOGO_URL = "https://mobee.com/favicon.png";
+
+/**
+ * Synthetic lister `exchange.cmcId` for Mobee. It is not registered on CMC;
+ * the id sits next to Pintu's placeholder.
+ */
+export const MOBEE_EXCHANGE_CMC_ID = 42070;
+
 export const QuoteCurrency = {
     USDT: 825,
     IDR: 2794,
@@ -71,7 +98,7 @@ export type QuoteCurrency = (typeof QuoteCurrency)[keyof typeof QuoteCurrency];
 export type ExchangeBaseCurrency = "usdt" | "idr";
 
 /** Where a target's market pairs come from. */
-export type ExchangeSource = "cmc" | "indodax" | "pintu";
+export type ExchangeSource = "cmc" | "indodax" | "pintu" | "mobee";
 
 export type CmcExchangeTarget = {
     source: "cmc";
@@ -112,6 +139,20 @@ export type PintuExchangeTarget = {
     baseCurrency: "idr";
 };
 
+/**
+ * Mobee is not on CMC either, but its coin metadata carries CMC slugs. Like
+ * Pintu it is scanned by a dedicated `--mobee` command, not `EXCHANGE_TARGETS`.
+ */
+export type MobeeExchangeTarget = {
+    source: "mobee";
+    slug: "mobee";
+    name: string;
+    /** Placeholder lister `exchange.cmcId`; Mobee has no CMC identity. */
+    exchangeCmcId: number;
+    logo: string;
+    baseCurrency: "idr";
+};
+
 export type ExchangeTarget = CmcExchangeTarget | IndodaxExchangeTarget;
 
 /** The single non-CMC target, reused by the dedicated `--indodax` scan. */
@@ -130,6 +171,16 @@ export const PINTU_TARGET: PintuExchangeTarget = {
     name: "Pintu",
     exchangeCmcId: PINTU_EXCHANGE_CMC_ID,
     logo: PINTU_LOGO_URL,
+    baseCurrency: "idr",
+};
+
+/** Mobee, reused by the dedicated `--mobee` scan. */
+export const MOBEE_TARGET: MobeeExchangeTarget = {
+    source: "mobee",
+    slug: "mobee",
+    name: "Mobee",
+    exchangeCmcId: MOBEE_EXCHANGE_CMC_ID,
+    logo: MOBEE_LOGO_URL,
     baseCurrency: "idr",
 };
 
