@@ -59,6 +59,17 @@ export const workerAdapters: Record<string, WorkerAdapter> = {
         maxSubscriptionsPerConnection: 100,
         supportsDynamicSubscribe: true,
     },
+    // Reku's lister slug is its CMC slug. Its socket pushes full books on
+    // change only, so the worker seeds each joined coin over REST.
+    "rekeningku-com": {
+        slug: "rekeningku-com",
+        modulePath: "src/workers/orderbooks/reku.ts",
+        workerFile: resolveWorkerFile("reku"),
+        baseCurrency: "idr",
+        // Reku lists ~45 IDR markets; one socket holds all of them.
+        maxSubscriptionsPerConnection: 100,
+        supportsDynamicSubscribe: true,
+    },
     kucoin: {
         slug: "kucoin",
         modulePath: "src/workers/orderbooks/kucoin.ts",
@@ -76,6 +87,33 @@ export const workerAdapters: Record<string, WorkerAdapter> = {
         workerFile: resolveWorkerFile("mexc"),
         baseCurrency: "usdt",
         maxSubscriptionsPerConnection: 20,
+        supportsDynamicSubscribe: true,
+    },
+    // okx, bitget and bybit stream snapshot + incremental updates; each worker
+    // keeps a local book per symbol (see `workers/book-stream.ts`).
+    okx: {
+        slug: "okx",
+        modulePath: "src/workers/orderbooks/okx.ts",
+        workerFile: resolveWorkerFile("okx"),
+        baseCurrency: "usdt",
+        maxSubscriptionsPerConnection: 100,
+        supportsDynamicSubscribe: true,
+    },
+    bitget: {
+        slug: "bitget",
+        modulePath: "src/workers/orderbooks/bitget.ts",
+        workerFile: resolveWorkerFile("bitget"),
+        baseCurrency: "usdt",
+        // Bitget recommends fewer than 50 channels per connection.
+        maxSubscriptionsPerConnection: 50,
+        supportsDynamicSubscribe: true,
+    },
+    bybit: {
+        slug: "bybit",
+        modulePath: "src/workers/orderbooks/bybit.ts",
+        workerFile: resolveWorkerFile("bybit"),
+        baseCurrency: "usdt",
+        maxSubscriptionsPerConnection: 100,
         supportsDynamicSubscribe: true,
     },
 };

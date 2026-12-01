@@ -21,8 +21,6 @@ there.** This root file covers only cross-cutting facts.
 
 ## Commands
 
-- `bun run format` — oxfmt (4-space indent, 80 cols, sorted imports).
-- `bun run lint` / `bun run lint:fix` — oxlint.
 - **Typecheck per app/package, not from the root.** `cd apps/<name>` (or
   `packages/<name>`) and run its own `typecheck` script; not every package has
   one. The root `typecheck` script exists but is not the workflow.
@@ -67,13 +65,12 @@ done.
 - `packages/logger` — winston factory.
 - `packages/sdk` — Eden Treaty client to lister (exports `lister`; every call
   returns `{ data, error }`).
-- `packages/env-loader` — unused legacy env schema.
+- `packages/env-loader` — typed env surface (zod schema with dev defaults).
 - `packages/elysia-kit` — shared Elysia v2 wiring (the zod → OpenAPI schema
   mapper used by every service).
 
 ## Dependencies and bun catalogs
 
-- Workspace deps use `workspace:*`.
 - Shared third-party deps use `catalog:<name>` from `workspaces.catalogs` in the
   root `package.json`. Catalogs: `core`, `elysia`, `tools`, `sdk`, `types`.
 - **Everything Elysia lives in the `elysia` catalog** (`elysia`, `@elysia/*`,
@@ -123,7 +120,6 @@ type`, and guard or `!` indexed access.
   orderbook data goes through RabbitMQ.
 - Reconcile is desired-state and idempotent (ADR 0001): recompute desired state
   and diff; never apply an event diff directly.
-- Runtime ports: ui `3000`, lister `3001`, sender `3002`.
 
 ## Reference docs
 

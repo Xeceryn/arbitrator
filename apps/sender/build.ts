@@ -33,11 +33,15 @@ if (!result.success) {
 const workers = await Bun.build({
     entrypoints: [
         "./src/workers/orderbooks/binance.ts",
+        "./src/workers/orderbooks/bitget.ts",
+        "./src/workers/orderbooks/bybit.ts",
         "./src/workers/orderbooks/gate-io.ts",
         "./src/workers/orderbooks/indodax.ts",
         "./src/workers/orderbooks/kucoin.ts",
         "./src/workers/orderbooks/mexc.ts",
+        "./src/workers/orderbooks/okx.ts",
         "./src/workers/orderbooks/pintu.ts",
+        "./src/workers/orderbooks/reku.ts",
     ],
     root: "./src",
     outdir: "./dist",

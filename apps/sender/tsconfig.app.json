@@ -6,11 +6,19 @@
         "src/index.ts",
         "src/orchestrator/**/*.ts",
         "src/workers/protocol.ts",
+        "src/workers/book-stream.ts",
+        "src/workers/local-orderbook.ts",
+        "src/workers/adapters/*.ts",
         "src/workers/orderbooks/binance.ts",
+        "src/workers/orderbooks/bitget.ts",
+        "src/workers/orderbooks/bybit.ts",
+        "src/workers/orderbooks/okx.ts",
         "src/workers/orderbooks/gate-io.ts",
         "src/workers/orderbooks/indodax.ts",
         "src/workers/orderbooks/indodax-symbols.ts",
         "src/workers/orderbooks/kucoin.ts",
-        "src/workers/orderbooks/pintu.ts"
+        "src/workers/orderbooks/pintu.ts",
+        "src/workers/reku.ts",
+        "src/workers/orderbooks/reku.ts"
     ]
 }
