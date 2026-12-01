@@ -70,6 +70,18 @@ export const workerAdapters: Record<string, WorkerAdapter> = {
         maxSubscriptionsPerConnection: 100,
         supportsDynamicSubscribe: true,
     },
+    // Mobee is not on CMC; `mobee` is the slug cmc-collector's `--mobee` scan
+    // creates. Protobuf socket with full-book pushes every ~2 s.
+    mobee: {
+        slug: "mobee",
+        modulePath: "src/workers/orderbooks/mobee.ts",
+        workerFile: resolveWorkerFile("mobee"),
+        baseCurrency: "idr",
+        // One socket held all ~240 IDR books in a live test; subscribes are
+        // split into <1 KB frames by the worker.
+        maxSubscriptionsPerConnection: 250,
+        supportsDynamicSubscribe: true,
+    },
     kucoin: {
         slug: "kucoin",
         modulePath: "src/workers/orderbooks/kucoin.ts",

@@ -76,7 +76,7 @@ keeps the server up.
   still has a queue to publish into (the receiver only declares queues at boot).
 - Migrated workers use the contracts protocol (`bootstrap` / `onCommand` /
   `createOrderbookPublisher`): `binance`, `bitget`, `bybit`, `gate-io`,
-  `indodax`, `kucoin`, `mexc`, `okx`, `pintu`, `reku`. Legacy workers still read
+  `indodax`, `kucoin`, `mexc`, `mobee`, `okx`, `pintu`, `reku`. Legacy workers still read
   `Bun.argv` and `self.postMessage` and use the `src/types` / `src/utils`
   shims: `bitmart`, `huobi`.
 - `okx`, `bitget` and `bybit` stream a snapshot followed by incremental
@@ -126,9 +126,19 @@ keeps the server up.
   before joining. Levels are `[idr_notional, price, base_volume]`; the worker
   publishes `[price, idr_notional]`. Books are flushed at most once a second
   per coin, keeping the latest (a quiet book must not lose its last change).
+- Mobee (`mobee`, created by cmc-collector's `--mobee` scan) streams from
+  `wss://service-v2.mobee.com/ws`: public, **protobuf** binary frames with no
+  published `.proto`. `workers/mobee.ts` holds a minimal codec plus the field
+  numbers read off live frames (documented at the top of that file; tests use
+  real captures). Topic `order_book.<exchangeSymbol>_IDR.current` pushes the
+  full top-50 book on subscribe and every ~2 s; levels are base quantity, so
+  the worker publishes `[price, price * qty]`. An unknown pair is rejected in
+  the `ack` (`Not supported`), reported per cmcId. The server closes with
+  1009 on a frame over ~1 KB, so subscribes are split into <=900-byte frames;
+  one socket held all ~240 IDR books in a live test. No app heartbeat.
 - To typecheck a worker, add its file to `tsconfig.app.json` `include`. That list
   currently names `binance`, `bitget`, `bybit`, `gate-io`, `indodax`, `kucoin`,
-  `okx`, `pintu`, `reku` plus the book-stream runtime — `mexc` is migrated but not
+  `mobee`, `okx`, `pintu`, `reku` plus the book-stream runtime — `mexc` is migrated but not
   included yet, so it is not covered by the focused `tsc`.
 - A new worker entry must also be added to `build.ts` (`entrypoints`), or the
   runtime image has no file to spawn.

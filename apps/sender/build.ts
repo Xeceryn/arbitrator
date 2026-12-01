@@ -39,6 +39,7 @@ const workers = await Bun.build({
         "./src/workers/orderbooks/indodax.ts",
         "./src/workers/orderbooks/kucoin.ts",
         "./src/workers/orderbooks/mexc.ts",
+        "./src/workers/orderbooks/mobee.ts",
         "./src/workers/orderbooks/okx.ts",
         "./src/workers/orderbooks/pintu.ts",
         "./src/workers/orderbooks/reku.ts",
