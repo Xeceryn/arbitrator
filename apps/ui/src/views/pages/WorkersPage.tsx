@@ -77,34 +77,33 @@ const WorkersTable = ({
     exchanges: ExchangeSelect[];
 }) => (
     <div class="w-full overflow-x-auto">
-        <table class="table w-full table-pin-rows [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4">
+        <table class="table w-full table-pin-rows [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3">
             <caption class="sr-only">
-                Orderbook workers, one row per exchange. Each row shows the
-                exchange's own status, worker counts, worker health and
-                streaming-coin count.
+                Orderbook workers, one row per exchange: status, live workers
+                against the expected count, connected, reconnecting and errored
+                workers, and the number of coins streamed.
             </caption>
             <thead>
                 <tr>
-                    <th scope="col" class="w-1/3">
-                        Exchange
-                    </th>
-                    <th scope="col" class="w-20 sm:w-24">
-                        Status
-                    </th>
-                    <th scope="col" class="hidden w-28 sm:table-cell">
+                    <th scope="col">Exchange</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="hidden sm:table-cell">
                         Workers
                     </th>
-                    <th scope="col" class="hidden w-32 sm:table-cell">
-                        Worker health
+                    <th scope="col" class="hidden text-right md:table-cell">
+                        Connected
                     </th>
-                    <th
-                        scope="col"
-                        class="hidden w-14 text-right sm:table-cell"
-                    >
+                    <th scope="col" class="hidden text-right md:table-cell">
+                        Reconnecting
+                    </th>
+                    <th scope="col" class="hidden text-right md:table-cell">
+                        Errored
+                    </th>
+                    <th scope="col" class="hidden text-right lg:table-cell">
                         Coins
                     </th>
-                    <th scope="col" class="w-20 text-right sm:w-24">
-                        Action
+                    <th scope="col" class="text-right">
+                        <span class="sr-only">Action</span>
                     </th>
                 </tr>
             </thead>
@@ -115,7 +114,7 @@ const WorkersTable = ({
                     )
                 ) : (
                     <tr>
-                        <td colspan="6" class="py-16 text-center">
+                        <td colspan="8" class="py-16 text-center">
                             <p class="font-medium">No exchanges yet</p>
                             <p class="mx-auto mt-1 max-w-prose text-sm opacity-60">
                                 <a href="/markets" class="link">
@@ -195,18 +194,16 @@ export const WorkersPage = ({ data }: { data: WorkersData }) => {
     return (
         <div class="flex flex-col gap-6">
             <section id="workers-list" class="w-full">
-                <div class="card w-full bg-base-100 shadow-xl">
-                    <div class="card-body gap-4 p-4 sm:p-8">
-                        <header class="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <p
-                                    id="workers-live-status"
-                                    role="status"
-                                    class="sr-only"
-                                >
-                                    Connecting to the worker status stream.
-                                </p>
-                            </div>
+                <div class="card w-full bg-base-100 shadow-sm">
+                    <div class="card-body gap-4 p-3 sm:p-6">
+                        <header class="flex flex-wrap items-center justify-between gap-3">
+                            <p
+                                id="workers-live-status"
+                                role="status"
+                                class="sr-only"
+                            >
+                                Connecting to the worker status stream.
+                            </p>
                             <div class="flex items-center gap-2">
                                 <span
                                     id="workers-live-off"
@@ -216,21 +213,23 @@ export const WorkersPage = ({ data }: { data: WorkersData }) => {
                                 </span>
                                 <span
                                     id="workers-live-on"
-                                    class="badge badge-success badge-sm hidden"
+                                    class="badge badge-success badge-soft badge-sm hidden"
                                 >
                                     Live
                                 </span>
                                 <span
                                     id="workers-updated"
-                                    class="hidden text-xs tabular-nums opacity-60 sm:inline"
+                                    class="text-xs tabular-nums text-base-content/60"
                                 ></span>
+                            </div>
+                            <div class="flex items-center gap-2">
                                 <span
                                     id="workers-indicator"
                                     class="htmx-indicator loading loading-spinner loading-sm"
                                 ></span>
                                 <button
                                     type="button"
-                                    class="btn btn-outline btn-sm"
+                                    class="btn btn-ghost btn-sm"
                                     hx-get="/workers/list"
                                     hx-target="#workers-results"
                                     hx-swap="outerHTML"
@@ -241,7 +240,7 @@ export const WorkersPage = ({ data }: { data: WorkersData }) => {
                                 </button>
                                 <button
                                     type="button"
-                                    class="btn btn-outline btn-sm"
+                                    class="btn btn-ghost btn-sm"
                                     hx-post="/workers/reconcile"
                                     hx-swap="none"
                                     hx-indicator="#workers-indicator"

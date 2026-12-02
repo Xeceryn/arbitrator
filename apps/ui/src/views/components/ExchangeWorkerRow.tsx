@@ -2,9 +2,11 @@ import type { ExchangeSelect } from "@arbitrator/lister/types";
 
 import { PlayIcon, StopIcon, XIcon } from "./icons";
 import {
-    WorkerHealthCell,
+    tallyWorkerStates,
+    WorkerStrip,
     type WorkerDetail,
     type WorkerStateCounts,
+    type WorkerTally,
 } from "./worker-state";
 
 type Props = {
@@ -29,8 +31,6 @@ type StatusView = {
     className: string;
     /** Plain-language reason, so the badge never stands on colour alone. */
     reason: string;
-    /** The row-local orientation for "started but alone". */
-    waitingNote?: string;
 };
 
 function statusView(
@@ -48,16 +48,14 @@ function statusView(
     if (waiting) {
         return {
             label: "Waiting for pair",
-            className: "badge badge-warning badge-xs sm:badge-sm",
+            className: "badge badge-warning badge-soft badge-xs sm:badge-sm",
             reason: "Started, but idle until a second exchange is started.",
-            waitingNote:
-                "Arbitrage needs a second started exchange before this one streams anything.",
         };
     }
     if (started) {
         return {
             label: "Running",
-            className: "badge badge-success badge-xs sm:badge-sm",
+            className: "badge badge-success badge-soft badge-xs sm:badge-sm",
             reason: "Streaming order books for this exchange.",
         };
     }
@@ -69,33 +67,48 @@ function statusView(
 }
 
 /**
- * Status badge cell. The whole row is re-rendered (page load and every push),
- * so the badge and its reason follow live. The "waiting for a second exchange"
- * orientation lives here, scoped to this exchange's own row.
+ * Status badge cell. The reason sits in the tooltip and the accessible name.
+ * Below `sm` the connection tally rides along here, since its
+ * own columns are hidden.
  */
 export const WorkerStatusCell = ({
     slug,
     started,
     supported,
     waiting,
+    tally,
 }: {
     slug: string;
     started: boolean;
     supported: boolean;
     waiting: boolean;
+    tally: WorkerTally;
 }) => {
     const status = statusView(started, supported, waiting);
+    const live = tally.connected + tally.reconnecting + tally.errored > 0;
     return (
         <td id={`worker-status-${slug}`}>
-            <span class={`${status.className} whitespace-nowrap`} safe>
+            <span
+                class={`${status.className} whitespace-nowrap`}
+                title={status.reason}
+                safe
+            >
                 {status.label}
             </span>
-            <p class="mt-1 hidden max-w-xs text-xs opacity-60 lg:block" safe>
+            <span class="sr-only" safe>
                 {status.reason}
-            </p>
-            {status.waitingNote ? (
-                <p class="mt-1 max-w-xs text-xs opacity-60" safe>
-                    {status.waitingNote}
+            </span>
+            {live ? (
+                <p class="mt-1 text-xs tabular-nums text-base-content/70 sm:hidden">
+                    <span class={tally.connected > 0 ? "text-success" : ""}>
+                        {`${tally.connected} connected`}
+                    </span>
+                    {tally.reconnecting > 0 ? (
+                        <span class="text-warning">{`, ${tally.reconnecting} reconnecting`}</span>
+                    ) : null}
+                    {tally.errored > 0 ? (
+                        <span class="text-error">{`, ${tally.errored} errored`}</span>
+                    ) : null}
                 </p>
             ) : null}
         </td>
@@ -103,10 +116,9 @@ export const WorkerStatusCell = ({
 };
 
 /**
- * Worker/subscription counts for one exchange. Both pairs are written as
- * labelled text: live workers out of the expected worker count (derived from
- * desired/capacity, guarded against divide-by-zero), then desired
- * subscriptions against that exchange's per-worker capacity.
+ * Live workers against the expected count (desired subscriptions divided by
+ * per-worker capacity), with the per-worker strip underneath. The subscription
+ * numbers behind the expectation live in the tooltip.
  */
 export const WorkerCountsCell = ({
     slug,
@@ -114,39 +126,96 @@ export const WorkerCountsCell = ({
     capacity,
     workerCount,
     expectedWorkers,
+    workers,
 }: {
     slug: string;
     desired: number;
     capacity: number;
     workerCount: number;
     expectedWorkers: number;
+    workers: WorkerDetail[];
 }) => {
     const understaffed = expectedWorkers > 0 && workerCount < expectedWorkers;
     return (
         <td
             id={`worker-counts-${slug}`}
-            class="hidden text-sm tabular-nums sm:table-cell"
+            class="hidden tabular-nums sm:table-cell"
+            title={`${desired} subscriptions desired, ${capacity} per worker`}
         >
-            <div>
-                <span class="opacity-60">Workers:</span>{" "}
-                <span
-                    class={
-                        understaffed
-                            ? "font-semibold text-warning"
-                            : "font-semibold"
-                    }
-                >
-                    {workerCount}
-                </span>{" "}
-                live of {expectedWorkers} expected
-            </div>
-            <div class="text-xs opacity-60">
-                Subscriptions: <span class="tabular-nums">{desired}</span>{" "}
-                desired, <span class="tabular-nums">{capacity}</span> capacity
-            </div>
+            {workerCount === 0 && expectedWorkers === 0 ? (
+                <span class="text-base-content/25">
+                    <span aria-hidden="true">–</span>
+                    <span class="sr-only">No workers</span>
+                </span>
+            ) : (
+                <>
+                    <span
+                        class={
+                            understaffed
+                                ? "font-semibold text-warning"
+                                : "font-semibold"
+                        }
+                    >
+                        {workerCount}
+                    </span>
+                    <span class="text-base-content/50">{` / ${expectedWorkers}`}</span>
+                    <span class="sr-only">
+                        {` workers live of ${expectedWorkers} expected, ${desired} subscriptions desired, ${capacity} per worker`}
+                    </span>
+                    <WorkerStrip workers={workers} expected={expectedWorkers} />
+                </>
+            )}
         </td>
     );
 };
+
+const TALLY_TONE = {
+    connected: "text-success",
+    reconnecting: "text-warning",
+    errored: "text-error",
+} as const;
+
+/** One connection count. A zero fades back so only problems draw the eye. */
+export const WorkerTallyCell = ({
+    slug,
+    kind,
+    count,
+    other = 0,
+    idle,
+}: {
+    slug: string;
+    kind: keyof typeof TALLY_TONE;
+    count: number;
+    other?: number;
+    /** Nothing running and nothing expected: a dash instead of a zero. */
+    idle: boolean;
+}) => (
+    <td
+        id={`worker-${kind}-${slug}`}
+        class="hidden text-right tabular-nums md:table-cell"
+    >
+        {idle ? (
+            <span class="text-base-content/25">
+                <span aria-hidden="true">–</span>
+                <span class="sr-only">None</span>
+            </span>
+        ) : (
+            <span
+                class={`text-lg font-semibold ${count > 0 ? TALLY_TONE[kind] : "text-base-content/25"}`}
+            >
+                {count}
+            </span>
+        )}
+        {other > 0 ? (
+            <div
+                class="text-xs text-base-content/50"
+                title="Closed, disconnected or not reported yet"
+            >
+                {`+${other} idle`}
+            </div>
+        ) : null}
+    </td>
+);
 
 /** Streaming-coins cell: the sum of this exchange's own workers' symbols. */
 export const WorkerCoinsCell = ({
@@ -158,10 +227,10 @@ export const WorkerCoinsCell = ({
 }) => (
     <td
         id={`worker-coins-${slug}`}
-        class="hidden text-right text-sm tabular-nums sm:table-cell"
-        title={`${symbolCount} coins streamed by this exchange`}
+        class={`hidden text-right tabular-nums lg:table-cell ${symbolCount === 0 ? "text-base-content/25" : ""}`}
     >
-        {symbolCount}
+        {symbolCount === 0 ? <span aria-hidden="true">–</span> : symbolCount}
+        <span class="sr-only">{symbolCount === 0 ? "No coins" : " coins"}</span>
     </td>
 );
 
@@ -242,12 +311,15 @@ export const ExchangeWorkerRow = ({
     expectedWorkers,
     workers,
 }: Props) => {
+    const tally = tallyWorkerStates(states);
+    const idle =
+        workerCount === 0 && expectedWorkers === 0 && tally.errored === 0;
     return (
         <tr id={`worker-row-${exchange.slug}`}>
-            <th scope="row" class="align-top font-normal">
-                <div class="flex items-center gap-2 sm:gap-3">
-                    <div class="avatar">
-                        <div class="mask mask-circle size-8 sm:size-10">
+            <th scope="row" class="font-normal">
+                <div class="flex items-center gap-3">
+                    <div class="avatar shrink-0">
+                        <div class="mask mask-circle size-8">
                             {/* decorative: the exchange name sits next to it */}
                             <img src={exchange.logo} alt="" loading="lazy" />
                         </div>
@@ -257,17 +329,11 @@ export const ExchangeWorkerRow = ({
                             {exchange.name}
                         </div>
                         <div
-                            class="hidden truncate font-mono text-xs opacity-60 sm:block sm:text-sm"
-                            safe
-                        >
-                            {exchange.slug}
-                        </div>
-                        <span
-                            class="badge badge-outline badge-xs mt-1 font-mono uppercase"
+                            class="text-xs uppercase text-base-content/50"
                             safe
                         >
                             {exchange.baseCurrency}
-                        </span>
+                        </div>
                     </div>
                 </div>
             </th>
@@ -276,6 +342,7 @@ export const ExchangeWorkerRow = ({
                 started={started}
                 supported={supported}
                 waiting={waiting}
+                tally={tally}
             />
             <WorkerCountsCell
                 slug={exchange.slug}
@@ -283,11 +350,26 @@ export const ExchangeWorkerRow = ({
                 capacity={capacity}
                 workerCount={workerCount}
                 expectedWorkers={expectedWorkers}
-            />
-            <WorkerHealthCell
-                slug={exchange.slug}
-                states={states}
                 workers={workers}
+            />
+            <WorkerTallyCell
+                slug={exchange.slug}
+                kind="connected"
+                idle={idle}
+                count={tally.connected}
+            />
+            <WorkerTallyCell
+                slug={exchange.slug}
+                kind="reconnecting"
+                idle={idle}
+                count={tally.reconnecting}
+                other={tally.other}
+            />
+            <WorkerTallyCell
+                slug={exchange.slug}
+                kind="errored"
+                idle={idle}
+                count={tally.errored}
             />
             <WorkerCoinsCell slug={exchange.slug} symbolCount={symbolCount} />
             <WorkerActionCell

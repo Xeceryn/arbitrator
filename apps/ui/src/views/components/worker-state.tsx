@@ -62,67 +62,64 @@ export function countWorkerStates(
     return counts;
 }
 
+/** The three numbers the workers table shows per exchange. */
+export type WorkerTally = {
+    connected: number;
+    reconnecting: number;
+    /** Socket errors plus workers whose process exited. */
+    errored: number;
+    /** Closed, disconnected or not reported yet. */
+    other: number;
+};
+
+export function tallyWorkerStates(states: WorkerStateCounts): WorkerTally {
+    const n = (key: string) => states[key] ?? 0;
+    return {
+        connected: n("connected"),
+        reconnecting: n("reconnecting"),
+        errored: n("error") + n("exited"),
+        other: n("closed") + n("disconnected") + n("unknown"),
+    };
+}
+
+const STRIP_COLOR: Record<string, string> = {
+    connected: "bg-success",
+    reconnecting: "bg-warning",
+    error: "bg-error",
+    exited: "bg-error",
+};
+
 /**
- * The per-row health cell. Every badge carries the state name and its count, so
- * colour is never the only cue. Below the badges, each of this exchange's own
- * workers is listed with its id, normalized state and symbol count. An exchange
- * with no workers says so in words.
+ * One segment per worker, ordered by state, plus an empty segment for each
+ * expected worker that is not running. Decorative: the counts next to it carry
+ * the meaning.
  */
-export const WorkerHealthCell = ({
-    slug,
-    states,
+export const WorkerStrip = ({
     workers,
+    expected,
 }: {
-    slug: string;
-    states: WorkerStateCounts;
     workers: WorkerDetail[];
-}) => (
-    <td id={`worker-health-${slug}`} class="hidden sm:table-cell">
-        <WorkerStateBadges states={states} />
-        {workers.length > 0 ? (
-            <ul class="mt-1 space-y-0.5 font-mono text-[0.625rem] opacity-70">
-                {workers.map((worker) => (
-                    <li
-                        class="truncate"
-                        safe
-                        title={`${worker.id} is ${workerStateLabel(worker.state)} with ${worker.symbolCount} coins`}
-                    >
-                        {`${worker.id} · ${workerStateLabel(worker.state)} · ${worker.symbolCount}`}
-                    </li>
-                ))}
-            </ul>
-        ) : null}
-    </td>
-);
-
-/** Compact health strip: one count+label badge per state present. */
-export const WorkerStateBadges = ({
-    states,
-}: {
-    states: WorkerStateCounts;
+    expected: number;
 }) => {
-    const visible = WORKER_STATE_ORDER.filter(
-        (state) => (states[state] ?? 0) > 0,
+    const order = new Map<string, number>(
+        WORKER_STATE_ORDER.map((state, index) => [state, index]),
     );
-
-    if (visible.length === 0) {
-        return <span class="text-xs opacity-60">No live workers</span>;
-    }
+    const states = workers
+        .map((worker) => normalizeState(worker.state))
+        .sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99));
+    const missing = Math.max(0, expected - states.length);
+    if (states.length + missing === 0) return "";
 
     return (
-        <div class="flex flex-wrap items-center gap-1">
-            {visible.map((state) => {
-                const view = WORKER_STATE_VIEW[state]!;
-                const count = states[state] ?? 0;
-                return (
-                    <span
-                        class={`badge badge-sm gap-1 whitespace-nowrap tabular-nums ${view.className}`}
-                        safe
-                    >
-                        {`${count} ${view.label}`}
-                    </span>
-                );
-            })}
+        <div class="mt-1.5 flex h-1.5 w-28 gap-px" aria-hidden="true">
+            {states.map((state) => (
+                <span
+                    class={`flex-1 rounded-full ${STRIP_COLOR[state] ?? "bg-base-content/40"}`}
+                ></span>
+            ))}
+            {Array.from({ length: missing }, () => (
+                <span class="flex-1 rounded-full bg-base-content/15"></span>
+            ))}
         </div>
     );
 };
