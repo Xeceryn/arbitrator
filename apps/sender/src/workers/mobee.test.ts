@@ -74,10 +74,8 @@ describe("mobee", () => {
         const topics = Array.from({ length: 240 }, (_, index) =>
             orderBookTopic(`COIN${index}`),
         );
-        const requests = encodeRequests(
-            "subscribe",
-            topics,
-            () => crypto.randomUUID(),
+        const requests = encodeRequests("subscribe", topics, () =>
+            crypto.randomUUID(),
         );
         expect(requests.length).toBeGreaterThan(1);
         expect(requests.flatMap((item) => item.topics)).toEqual(topics);
