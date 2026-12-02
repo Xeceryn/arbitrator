@@ -1,6 +1,7 @@
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray, type SQL } from "drizzle-orm";
 
 import { database } from "../../database/connection";
+import { disabledAtFor } from "../../utils/drizzle.util";
 import { chainLink } from "../chain-link/chain-link.sql";
 import { cryptocurrency } from "../cryptocurrency/cryptocurrency.sql";
 import { exchange } from "../exchange/exchange.sql";
@@ -134,9 +135,13 @@ export namespace Market {
     ): Promise<MarketSelect | undefined> {
         const values: Partial<
             Pick<MarketSelect, "tradeEnabled" | "exchangeSymbol">
-        > = {};
+        > & { tradeDisabledAt?: SQL | null } = {};
         if (payload.tradeEnabled !== undefined) {
             values.tradeEnabled = payload.tradeEnabled;
+            values.tradeDisabledAt = disabledAtFor(
+                payload.tradeEnabled,
+                market.tradeDisabledAt,
+            );
         }
         if (payload.exchangeSymbol !== undefined) {
             values.exchangeSymbol = payload.exchangeSymbol;

@@ -48,6 +48,7 @@ const market: MarketWithRelations = {
     cryptocurrencyId: 1,
     exchangeSymbol: "BTC",
     tradeEnabled: true,
+    tradeDisabledAt: null,
     exchange,
     cryptocurrency: coin,
     ...timestamps,
@@ -130,6 +131,8 @@ beforeAll(() => {
                     chainId: 3,
                     depositEnabled: true,
                     withdrawEnabled: false,
+                    depositDisabledAt: null,
+                    withdrawDisabledAt: timestamps.createdAt,
                     ...timestamps,
                 });
             throw new Error(

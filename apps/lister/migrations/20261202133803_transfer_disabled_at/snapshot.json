@@ -1,0 +1,104 @@
+{
+    "type": "diff",
+    "version": "10",
+    "dialect": "postgres",
+    "id": "777382f9-ebb9-4e21-8b57-224b67512a07",
+    "prevIds": ["0e81f242-eff0-4ac6-b6ea-fcc247257828"],
+    "footprints": [
+        {
+            "statementType": "add_column",
+            "statementTarget": [
+                "column",
+                "public",
+                "chain_link",
+                "withdrawDisabledAt"
+            ],
+            "writes": [
+                "s|col|public.chain_link.withdrawDisabledAt",
+                "n|col|public.chain_link.withdrawDisabledAt",
+                "e|col|public.chain_link.withdrawDisabledAt"
+            ],
+            "reads": ["n|tbl|public.chain_link", "n|sch|public"]
+        },
+        {
+            "statementType": "add_column",
+            "statementTarget": [
+                "column",
+                "public",
+                "chain_link",
+                "depositDisabledAt"
+            ],
+            "writes": [
+                "s|col|public.chain_link.depositDisabledAt",
+                "n|col|public.chain_link.depositDisabledAt",
+                "e|col|public.chain_link.depositDisabledAt"
+            ],
+            "reads": ["n|tbl|public.chain_link", "n|sch|public"]
+        },
+        {
+            "statementType": "add_column",
+            "statementTarget": [
+                "column",
+                "public",
+                "market",
+                "tradeDisabledAt"
+            ],
+            "writes": [
+                "s|col|public.market.tradeDisabledAt",
+                "n|col|public.market.tradeDisabledAt",
+                "e|col|public.market.tradeDisabledAt"
+            ],
+            "reads": ["n|tbl|public.market", "n|sch|public"]
+        }
+    ],
+    "deltas": [
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "chain_link",
+                "name": "withdrawDisabledAt",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "chain_link",
+                "name": "depositDisabledAt",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        },
+        {
+            "op": "create",
+            "row": {
+                "schema": "public",
+                "table": "market",
+                "name": "tradeDisabledAt",
+                "type": "timestamp",
+                "typeSchema": null,
+                "notNull": false,
+                "dimensions": 0,
+                "default": null,
+                "generated": null,
+                "identity": null,
+                "entityType": "columns"
+            }
+        }
+    ]
+}

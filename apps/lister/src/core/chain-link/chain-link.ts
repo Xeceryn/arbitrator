@@ -1,6 +1,7 @@
 import { and, count, eq } from "drizzle-orm";
 
 import { database } from "../../database/connection";
+import { disabledAtFor } from "../../utils/drizzle.util";
 import { chainLink } from "./chain-link.sql";
 import type {
     ChainLinkFilterExists,
@@ -80,7 +81,13 @@ export namespace ChainLink {
     export async function add(input: ChainLinkInsert) {
         return await database
             .insert(chainLink)
-            .values(input)
+            .values({
+                ...input,
+                depositDisabledAt: disabledAtFor(input.depositEnabled ?? true),
+                withdrawDisabledAt: disabledAtFor(
+                    input.withdrawEnabled ?? true,
+                ),
+            })
             .returning()
             .then((result) => result[0]);
     }
@@ -88,7 +95,25 @@ export namespace ChainLink {
     export async function update(id: number, input: ChainLinkUpdate) {
         return await database
             .update(chainLink)
-            .set(input)
+            .set({
+                ...input,
+                ...(input.depositEnabled === undefined
+                    ? {}
+                    : {
+                          depositDisabledAt: disabledAtFor(
+                              input.depositEnabled,
+                              chainLink.depositDisabledAt,
+                          ),
+                      }),
+                ...(input.withdrawEnabled === undefined
+                    ? {}
+                    : {
+                          withdrawDisabledAt: disabledAtFor(
+                              input.withdrawEnabled,
+                              chainLink.withdrawDisabledAt,
+                          ),
+                      }),
+            })
             .where(eq(chainLink.id, id))
             .returning()
             .then((result) => result[0]);

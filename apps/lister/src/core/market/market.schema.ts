@@ -21,7 +21,7 @@ import { market } from "./market.sql";
 type MarketRow = typeof market.$inferSelect;
 type MarketInsertRow = Omit<
     typeof market.$inferInsert,
-    "createdAt" | "updatedAt"
+    "createdAt" | "updatedAt" | "tradeDisabledAt"
 >;
 type MarketUpdateRow = Partial<MarketInsertRow>;
 type MarketFilterExistsRow = Pick<MarketRow, "exchangeId" | "cryptocurrencyId">;
@@ -53,11 +53,11 @@ const marketInsertColumns = fromDrizzle(createInsertSchema(market));
 const marketUpdateColumns = fromDrizzle(createUpdateSchema(market));
 
 export const marketInsertSchema = typedSchema<MarketInsertRow>(
-    t.Omit(marketInsertColumns, ["createdAt", "updatedAt"]),
+    t.Omit(marketInsertColumns, ["createdAt", "updatedAt", "tradeDisabledAt"]),
 );
 
 export const marketUpdateSchema = typedSchema<MarketUpdateRow>(
-    t.Omit(marketUpdateColumns, ["createdAt", "updatedAt"]),
+    t.Omit(marketUpdateColumns, ["createdAt", "updatedAt", "tradeDisabledAt"]),
 );
 
 export const marketSelectSchema = fromDrizzle<MarketRow>(

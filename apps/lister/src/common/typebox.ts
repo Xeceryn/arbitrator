@@ -35,8 +35,9 @@ export type TypedSchema<T> = TUnsafe<T>;
  * ships an AOT bundle and the encoded dates come back as ISO strings — but the
  * codec is still the right shape for the schema either way.
  */
-const isoDateTimeSchema = t.Encode(t.String({ format: "date-time" }), (value) =>
-    (value as Date).toISOString(),
+export const isoDateTimeSchema = t.Encode(
+    t.String({ format: "date-time" }),
+    (value) => (value as Date).toISOString(),
 );
 
 function isIsoDateString(schema: any): boolean {

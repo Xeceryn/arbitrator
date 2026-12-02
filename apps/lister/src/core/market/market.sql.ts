@@ -22,5 +22,10 @@ export const market = pg.pgTable("market", {
         }),
     tradeEnabled: pg.boolean().notNull(),
     exchangeSymbol: pg.varchar({ length: 255 }).notNull(),
+    /**
+     * When `tradeEnabled` last went from enabled to disabled; null while
+     * enabled. Maintained by the repository, never written by clients.
+     */
+    tradeDisabledAt: pg.timestamp({ mode: "date" }),
     ...addDefaultTimestampFields(),
 });

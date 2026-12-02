@@ -9,6 +9,7 @@ import {
 import { extendSchema } from "../../common/typebox";
 import { databasePlugin } from "../../plugins/database";
 import { eventsPlugin } from "../../plugins/events";
+import { disabledAtFor } from "../../utils/drizzle.util";
 import { Cryptocurrency } from "../cryptocurrency/cryptocurrency";
 import { Exchange } from "../exchange/exchange";
 import {
@@ -153,6 +154,7 @@ export const marketRoutes = new Elysia({
                     exchangeId: body.exchangeId,
                     cryptocurrencyId: body.cryptocurrencyId,
                     tradeEnabled: body.tradeEnabled ?? true,
+                    tradeDisabledAt: disabledAtFor(body.tradeEnabled ?? true),
                     exchangeSymbol:
                         body.exchangeSymbol ??
                         cryptocurrency.symbol.toUpperCase(),

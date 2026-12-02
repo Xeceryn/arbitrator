@@ -8,6 +8,7 @@ import { websocket } from "elysia/websocket";
 
 import { bundleClientSideResources } from "./bundler";
 import {
+    AnalyticsController,
     AssignmentController,
     ChainController,
     ExchangeController,
@@ -119,6 +120,7 @@ const app = new Elysia()
     .use(AssignmentController)
     .use(WorkersController)
     .use(SignalController)
+    .use(AnalyticsController)
     .get("/", { detail: { tags: ["ui"] } }, () => {
         return redirect("/home");
     })

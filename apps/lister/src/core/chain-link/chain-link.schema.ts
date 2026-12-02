@@ -16,9 +16,10 @@ import { chainLink } from "./chain-link.sql";
  * agrees with the columns the repository reads and writes.
  */
 type ChainLinkRow = typeof chainLink.$inferSelect;
+/** The `*DisabledAt` columns are maintained by the repository, never sent. */
 type ChainLinkInsertRow = Omit<
     typeof chainLink.$inferInsert,
-    "createdAt" | "updatedAt"
+    "createdAt" | "updatedAt" | "depositDisabledAt" | "withdrawDisabledAt"
 >;
 type ChainLinkUpdateRow = Partial<ChainLinkInsertRow>;
 type ChainLinkFilterExistsRow = Pick<ChainLinkRow, "marketId" | "chainId">;
@@ -28,10 +29,20 @@ const chainLinkInsertColumns = fromDrizzle(createInsertSchema(chainLink));
 const chainLinkUpdateColumns = fromDrizzle(createUpdateSchema(chainLink));
 
 export const chainLinkInsertSchema = typedSchema<ChainLinkInsertRow>(
-    t.Omit(chainLinkInsertColumns, ["createdAt", "updatedAt"]),
+    t.Omit(chainLinkInsertColumns, [
+        "createdAt",
+        "updatedAt",
+        "depositDisabledAt",
+        "withdrawDisabledAt",
+    ]),
 );
 export const chainLinkUpdateSchema = typedSchema<ChainLinkUpdateRow>(
-    t.Omit(chainLinkUpdateColumns, ["createdAt", "updatedAt"]),
+    t.Omit(chainLinkUpdateColumns, [
+        "createdAt",
+        "updatedAt",
+        "depositDisabledAt",
+        "withdrawDisabledAt",
+    ]),
 );
 export const chainLinkSelectSchema = fromDrizzle<ChainLinkRow>(
     createSelectSchema(chainLink),

@@ -46,6 +46,7 @@ const market: MarketWithRelations = {
     exchangeId: 2,
     exchangeSymbol: "BTC",
     tradeEnabled: true,
+    tradeDisabledAt: null,
     cryptocurrency: coin,
     exchange,
     ...timestamps,
@@ -77,6 +78,8 @@ const links: ChainLinkWithChain[] = [
         chain,
         depositEnabled: true,
         withdrawEnabled: false,
+        depositDisabledAt: null,
+        withdrawDisabledAt: timestamps.createdAt,
         ...timestamps,
     },
 ];
@@ -185,6 +188,8 @@ globalThis.fetch = Object.assign(
                 marketId: 4,
                 depositEnabled: true,
                 withdrawEnabled: true,
+                depositDisabledAt: null,
+                withdrawDisabledAt: null,
                 ...timestamps,
             };
             links.push(created);

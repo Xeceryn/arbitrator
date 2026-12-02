@@ -11,3 +11,10 @@ export type {
     OpportunitySignalCoin,
     OpportunitySignalExchange,
 } from "./opportunity/opportunity.schema";
+export type {
+    TransferGap,
+    TransferGapIssue,
+    TransferGapList,
+    TransferGapOrderBy,
+    TransferGapQuery,
+} from "./analytics/analytics.schema";

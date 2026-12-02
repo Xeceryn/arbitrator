@@ -2,6 +2,7 @@ import type { PropsWithChildren } from "@kitajs/html";
 
 import {
     ChainIcon,
+    ChartIcon,
     CoinsIcon,
     ExchangeIcon,
     ServerIcon,
@@ -79,6 +80,9 @@ export const Sidebar = ({ active }: { active?: string }) => (
             </SideBarItem>
             <SideBarItem title="Chains" path="chain" active={active}>
                 <ChainIcon />
+            </SideBarItem>
+            <SideBarItem title="Analytics" path="analytics" active={active}>
+                <ChartIcon />
             </SideBarItem>
         </ul>
     </div>
