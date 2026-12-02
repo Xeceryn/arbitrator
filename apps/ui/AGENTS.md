@@ -73,8 +73,9 @@ percentage picks the clip (`1.x` → 1 beep … `5%` and above → 5), from
 
 ## Non-obvious rules
 
-- **`public/` is generated build output. Never hand-edit
-  `public/css/styles.css`.** Edit `assets/styles/styles.css` (or component
+- **`public/css/` and `public/dist/` are generated build output and
+  git-ignored. Never hand-edit `public/css/styles.css`.** `bun run dev` and
+  `bun run build` regenerate them (the Dockerfile runs `build`). Edit `assets/styles/styles.css` (or component
   classes) and run `bun run build:tailwind`. oxfmt/oxlint ignore `apps/ui/public`.
 - `src/main.ts` bundles client assets on boot unless started with `--cluster`.
 - Controllers read the clients from handler context (`clientsPlugin`) — don't

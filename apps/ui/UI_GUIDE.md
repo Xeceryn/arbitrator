@@ -22,7 +22,7 @@ that already ship: `coins`, `markets`, `chain`.
 | `src/helpers/BaseLayout.tsx`       | Document shell: drawer, navbar, `<main>`, footer, toasts                   |
 | `assets/styles/styles.css`         | Tailwind source. `public/css/styles.css` is **generated**                  |
 
-`public/css/styles.css` is build output. Never edit it by hand — edit
+`public/css/styles.css` is build output and git-ignored. Never edit it by hand — edit
 `assets/styles/styles.css` (or a component's classes) and run
 `bun run build:tailwind` from `apps/ui`. `bun run dev` rebuilds it on restart.
 
